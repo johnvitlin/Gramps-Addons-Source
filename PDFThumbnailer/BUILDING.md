@@ -2,15 +2,27 @@
 
 ## 1. Repository and directory structure
 
-PDF Thumbnailer is developed independently of Dynamic Web Extended (DWE), although both addons are distributed through the same DWE-Addons repository.
+PDF Thumbnailer is developed and distributed independently of Dynamic Web Extended (DWE).
+
+The Gramps-Addons-Source and Gramps-Addons repositories provide a shared development and distribution arrangement for PDF Thumbnailer and any future smaller Gramps addons. Dynamic Web Extended retains its own development and distribution repositories.
 
 ### 1.1 Master development repository
 
-The master development repository is located at:
+The shared master development repository is located at:
 
-`~/PDFThumbnailer/`
+`~/Gramps-Addons-Source/`
 
-This repository contains:
+The GitHub repository is:
+
+https://github.com/johnvitlin/Gramps-Addons-Source
+
+Each addon has its own subdirectory within the repository.
+
+The PDF Thumbnailer master files are located at:
+
+`~/Gramps-Addons-Source/PDFThumbnailer/`
+
+This directory contains:
 
 | File | Purpose |
 |---|---|
@@ -20,11 +32,12 @@ This repository contains:
 | `license-gpl-2.0.txt` | Software licence |
 | `BUILDING.md` | Development and build instructions |
 | `MANIFEST` | Master packaging manifest |
-| `.gitignore` | Git exclusion rules |
 
-All source code and documentation changes should originate in this repository.
+The repository-level `README.md` describes the available addons. The repository-level `.gitignore` contains Git exclusion rules applicable to all addons.
 
-The development repository is deliberately located outside the Gramps plugins directories to prevent it from being overwritten when installing or updating the addon through the Gramps Addon Manager.
+All PDF Thumbnailer source code and documentation changes should originate in its master development directory.
+
+The development repository is deliberately located outside the Gramps plugins directories to prevent it from being overwritten when installing or updating an addon through the Gramps Addon Manager.
 
 ### 1.2 Packaging repository
 
@@ -49,11 +62,11 @@ The packaging repository is a local clone of the official Gramps addons-source r
 
 The distribution repository is located at:
 
-`~/GrampsAddonBuild/DWE-Addons/`
+`~/GrampsAddonBuild/Gramps-Addons/`
 
 The GitHub repository is:
 
-https://github.com/johnvitlin/DWE-Addons
+https://github.com/johnvitlin/Gramps-Addons
 
 The relevant files are:
 
@@ -88,7 +101,7 @@ They are not development repositories and may be overwritten by the Gramps Addon
 Make all source code changes in the master development repository:
 
 ```bash
-cd ~/PDFThumbnailer
+cd ~/Gramps-Addons-Source/PDFThumbnailer
 ```
 
 To test changes, close the relevant version of Gramps and copy the updated source files into its PDFThumbnailer plugins directory.
@@ -147,11 +160,11 @@ Check for unexpected changes before proceeding.
 Copy the master files:
 
 ```bash
-cp ~/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
-cp ~/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
-cp ~/PDFThumbnailer/README.md PDFThumbnailer/
-cp ~/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
-cp ~/PDFThumbnailer/MANIFEST PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/README.md PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/MANIFEST PDFThumbnailer/
 ```
 
 Confirm that the registration file specifies the intended addon version and Gramps target version.
@@ -170,11 +183,11 @@ git status --short --branch
 Copy the same master files:
 
 ```bash
-cp ~/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
-cp ~/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
-cp ~/PDFThumbnailer/README.md PDFThumbnailer/
-cp ~/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
-cp ~/PDFThumbnailer/MANIFEST PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/README.md PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/MANIFEST PDFThumbnailer/
 ```
 
 Edit the packaging copy of `PDFThumbnailer.gpr.py` to specify:
@@ -242,9 +255,17 @@ Verify the version and Gramps target in the registration file inside each archiv
 
 Generate the listing for each Gramps version while its corresponding packaging branch is selected.
 
+Run the following commands from the packaging repository:
+
+```bash
+cd ~/GrampsAddonBuild/addons-source
+```
+
 ### Gramps 5.2
 
 ```bash
+git switch maintenance/gramps52
+
 GRAMPSPATH=../gramps /c/msys64/mingw64/bin/python.exe \
     make.py gramps52 listing PDFThumbnailer
 ```
@@ -252,6 +273,8 @@ GRAMPSPATH=../gramps /c/msys64/mingw64/bin/python.exe \
 ### Gramps 6.0
 
 ```bash
+git switch maintenance/gramps60
+
 GRAMPSPATH=../gramps /c/msys64/mingw64/bin/python.exe \
     make.py gramps60 listing PDFThumbnailer
 ```
@@ -266,49 +289,124 @@ Check the PDF Thumbnailer entries for:
 - Correct addon name and identifier.
 - Correct addon version.
 - Correct Gramps target version.
-- Correct author.
 - Correct archive filename.
-- Correct documentation URL.
 
-The documentation URL should be:
+The unique addon identifier is `pdfthumbnailer`.
 
-`https://github.com/johnvitlin/DWE-Addons/blob/main/PDFThumbnailer/README.md`
+The generated listings may contain entries for other addons, including Dynamic Web Extended. These listings must not be copied directly into the distribution repository.
 
-This URL is stored in the listing's `"h"` field.
+The documentation URL is set when preparing the distribution listing, as described in Section 7.
 
-Until automatic generation of this field is implemented in the registration file, it may need to be added manually.
-
-Ensure that the existing Dynamic Web Extended listing entries remain unchanged.
-
-Commit the packaging changes locally on each packaging branch.
+Commit the packaging changes locally on each packaging branch before switching to the other branch. Do not push these commits to the official Gramps addons-source repository.
 
 ## 7. Preparing the distribution repository
 
-Copy the generated archives and English listings into the local distribution repository:
+The distribution repository contains the downloadable addon archives, addon listings and published user documentation.
+
+It may contain multiple independently maintained addons. When releasing PDF Thumbnailer, only its own listing entries, archives and documentation should be updated.
+
+### 7.1 Copy the addon archives and README
+
+From Git Bash, run:
 
 ```bash
 cd ~/GrampsAddonBuild
 
-cp addons/gramps52/download/PDFThumbnailer.addon.tgz DWE-Addons/gramps52/download/
-cp addons/gramps52/listings/addons-en.json DWE-Addons/gramps52/listings/
+mkdir -p Gramps-Addons/gramps52/download
+mkdir -p Gramps-Addons/gramps60/download
+mkdir -p Gramps-Addons/PDFThumbnailer
 
-cp addons/gramps60/download/PDFThumbnailer.addon.tgz DWE-Addons/gramps60/download/
-cp addons/gramps60/listings/addons-en.json DWE-Addons/gramps60/listings/
+cp addons/gramps52/download/PDFThumbnailer.addon.tgz \
+   Gramps-Addons/gramps52/download/
 
-cp ~/PDFThumbnailer/README.md DWE-Addons/PDFThumbnailer/
+cp addons/gramps60/download/PDFThumbnailer.addon.tgz \
+   Gramps-Addons/gramps60/download/
+
+cp ~/Gramps-Addons-Source/PDFThumbnailer/README.md \
+   Gramps-Addons/PDFThumbnailer/
 ```
+
+### 7.2 Update the distribution listings
+
+The shared development repository contains a Python utility:
+
+`~/Gramps-Addons-Source/tools/update_listing.py`
+
+This utility extracts an individual addon entry from a generated listing and adds or updates that entry in the distribution listing.
+
+It:
+
+- Creates the destination listing if it does not already exist.
+- Identifies the addon using its unique identifier.
+- Adds a new entry or replaces an existing entry.
+- Preserves all other addon entries and their order.
+- Sets the documentation URL when supplied.
+- Rejects missing or duplicate matching addon entries.
+- Writes the updated listing to a temporary file before replacing the destination file.
+
+Run the following commands from the shared development repository:
+
+```bash
+cd ~/Gramps-Addons-Source
+```
+
+**Gramps 5.2**
+
+```bash
+python tools/update_listing.py \
+  ~/GrampsAddonBuild/addons/gramps52/listings/addons-en.json \
+  ~/GrampsAddonBuild/Gramps-Addons/gramps52/listings/addons-en.json \
+  pdfthumbnailer \
+  --help-url "https://github.com/johnvitlin/Gramps-Addons/blob/main/PDFThumbnailer/README.md"
+```
+
+**Gramps 6.0**
+
+```bash
+python tools/update_listing.py \
+  ~/GrampsAddonBuild/addons/gramps60/listings/addons-en.json \
+  ~/GrampsAddonBuild/Gramps-Addons/gramps60/listings/addons-en.json \
+  pdfthumbnailer \
+  --help-url "https://github.com/johnvitlin/Gramps-Addons/blob/main/PDFThumbnailer/README.md"
+```
+
+The documentation URL is stored in the listing's `"h"` field and provides the documentation link in the Gramps Addon Manager.
+
+The utility creates the destination listings directories if necessary.
+
+It is safe to repeat these commands. An existing entry for PDF Thumbnailer is updated rather than duplicated.
+
+### 7.3 Verify the distribution files
 
 Review the changes:
 
 ```bash
-cd ~/GrampsAddonBuild/DWE-Addons
+cd ~/GrampsAddonBuild/Gramps-Addons
 
 git status --short
 git diff --check
 git diff --stat
+
 git diff -- gramps52/listings/addons-en.json
 git diff -- gramps60/listings/addons-en.json
 ```
+
+Inspect the complete listings:
+
+```bash
+cat gramps52/listings/addons-en.json
+cat gramps60/listings/addons-en.json
+```
+
+Confirm that:
+
+- Both listings contain the correct PDF Thumbnailer version.
+- Each listing specifies the correct Gramps target version.
+- The archive filenames are correct.
+- Both documentation URLs are correct.
+- Other addon entries remain unchanged.
+- Dynamic Web Extended has not been inadvertently included.
+- Both addon archives and the published README are present.
 
 Do not publish the distribution files until installation testing has been completed.
 
@@ -320,11 +418,11 @@ Configure the Addon Manager with the appropriate local addon project URL.
 
 **Gramps 5.2**
 
-`file:///C:/Users/john2/GrampsAddonBuild/DWE-Addons/gramps52`
+`file:///C:/Users/john2/GrampsAddonBuild/Gramps-Addons/gramps52`
 
 **Gramps 6.0**
 
-`file:///C:/Users/john2/GrampsAddonBuild/DWE-Addons/gramps60`
+`file:///C:/Users/john2/GrampsAddonBuild/Gramps-Addons/gramps60`
 
 For each Gramps version:
 
@@ -349,7 +447,7 @@ Poppler must be installed for thumbnail generation to operate.
 After successful testing of both packages, commit the distribution files:
 
 ```bash
-cd ~/GrampsAddonBuild/DWE-Addons
+cd ~/GrampsAddonBuild/Gramps-Addons
 
 git add gramps52/download/PDFThumbnailer.addon.tgz
 git add gramps52/listings/addons-en.json
@@ -380,11 +478,11 @@ The public addon project URLs are:
 
 **Gramps 5.2**
 
-`https://raw.githubusercontent.com/johnvitlin/DWE-Addons/main/gramps52`
+`https://raw.githubusercontent.com/johnvitlin/Gramps-Addons/main/gramps52`
 
 **Gramps 6.0**
 
-`https://raw.githubusercontent.com/johnvitlin/DWE-Addons/main/gramps60`
+`https://raw.githubusercontent.com/johnvitlin/Gramps-Addons/main/gramps60`
 
 Perform a final installation or update check using the public addon project URLs.
 
@@ -395,7 +493,7 @@ The README may be updated more frequently than the addon itself.
 Make documentation changes in the master development repository:
 
 ```bash
-cd ~/PDFThumbnailer
+cd ~/Gramps-Addons-Source/PDFThumbnailer
 
 git diff -- README.md
 git add README.md
@@ -406,14 +504,14 @@ git commit -m "Update PDF Thumbnailer documentation"
 Copy the updated README into the distribution repository:
 
 ```bash
-cp ~/PDFThumbnailer/README.md \
-   ~/GrampsAddonBuild/DWE-Addons/PDFThumbnailer/README.md
+cp ~/Gramps-Addons-Source/PDFThumbnailer/README.md \
+   ~/GrampsAddonBuild/Gramps-Addons/PDFThumbnailer/README.md
 ```
 
 Review and publish the changes:
 
 ```bash
-cd ~/GrampsAddonBuild/DWE-Addons
+cd ~/GrampsAddonBuild/Gramps-Addons
 
 git diff -- README.md PDFThumbnailer/README.md
 git add PDFThumbnailer/README.md
