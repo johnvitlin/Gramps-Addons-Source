@@ -537,7 +537,7 @@ The following items should be addressed before the next release:
 - Use the correct author in both registration files.
 - Include the improved Poppler directory-search error handling in both packages.
 - Include the improved warning message when Poppler cannot be located.
-- Investigate adding `help_url` to the registration file to generate the documentation link automatically.
+- Consider adding `help_url` to the registration file so that the standard Gramps listing generator includes the documentation URL. This is not essential because the shared `update_listing.py` utility currently sets the URL when preparing the distribution listings.
 - Test the unified source under both Gramps versions.
 - Obtain testing feedback from Linux and macOS users.
 

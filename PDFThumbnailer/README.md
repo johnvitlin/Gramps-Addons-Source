@@ -69,17 +69,17 @@ To install:
 
 1. Open Gramps and select **Edit → Addon Manager**.
 
-2. Add a new addon project (you could name it DWE-Addons) and use the URL appropriate to your Gramps version:
+2. Add a new addon project (you could name it Gramps-Addons) and use the URL appropriate to your Gramps version:
 
    **Gramps 5.2**
 
-   `https://raw.githubusercontent.com/johnvitlin/DWE-Addons/main/gramps52`
+   `https://raw.githubusercontent.com/johnvitlin/Gramps-Addons/main/gramps52`
 
    **Gramps 6.0**
 
-   `https://raw.githubusercontent.com/johnvitlin/DWE-Addons/main/gramps60`
+   `https://raw.githubusercontent.com/johnvitlin/Gramps-Addons/main/gramps60`
 
-   Note: If you have already configured an addon project for Dynamic Web Extended, you do not need to add it again.
+   Note: If you have already configured the Gramps-Addons project for another addon, you do not need to add it again.
 
 3. Ensure the addon project is enabled and refresh the available addons.
 
@@ -87,7 +87,7 @@ To install:
 
 5. Restart Gramps to activate PDF Thumbnailer.
 
-Although PDF Thumbnailer is distributed through the same addon repository as Dynamic Web Extended (DWE), it is an independent addon and does not require DWE to be installed.
+PDF Thumbnailer is an independent addon and does not require Dynamic Web Extended (DWE) or any other third-party Gramps addon to be installed.
 
 ## Using PDF Thumbnailer
 
