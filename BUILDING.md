@@ -19,6 +19,7 @@ This repository contains:
 | `README.md` | Master user documentation |
 | `license-gpl-2.0.txt` | Software licence |
 | `BUILDING.md` | Development and build instructions |
+| `MANIFEST` | Master packaging manifest |
 | `.gitignore` | Git exclusion rules |
 
 All source code and documentation changes should originate in this repository.
@@ -143,18 +144,19 @@ git status --short --branch
 
 Check for unexpected changes before proceeding.
 
-Copy the four master files:
+Copy the master files:
 
 ```bash
 cp ~/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
 cp ~/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
 cp ~/PDFThumbnailer/README.md PDFThumbnailer/
 cp ~/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
+cp ~/PDFThumbnailer/MANIFEST PDFThumbnailer/
 ```
 
 Confirm that the registration file specifies the intended addon version and Gramps target version.
 
-The packaging directory also contains a `MANIFEST` file identifying the README for inclusion when using the standard Gramps build mechanism.
+The master `MANIFEST` file identifies the README for inclusion when using the standard Gramps build mechanism. It is copied unchanged into both packaging branches. The `MANIFEST` itself is not included in the distributed addon archives.
 
 ### 4.2 Gramps 6.0
 
@@ -165,13 +167,14 @@ git switch maintenance/gramps60
 git status --short --branch
 ```
 
-Copy the same four master files:
+Copy the same master files:
 
 ```bash
 cp ~/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
 cp ~/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
 cp ~/PDFThumbnailer/README.md PDFThumbnailer/
 cp ~/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
+cp ~/PDFThumbnailer/MANIFEST PDFThumbnailer/
 ```
 
 Edit the packaging copy of `PDFThumbnailer.gpr.py` to specify:
