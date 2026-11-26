@@ -18,7 +18,7 @@
 #
 
 """
-PDF thumbnail generation using Poppler's pdftoppm.
+PDF thumbnail generation using Ghostscript or Poppler.
 """
 
 import logging
@@ -33,6 +33,21 @@ from gramps.gen.const import THUMBSCALE, THUMBSCALE_LARGE, SIZE_LARGE
 from gramps.gen.plug import Thumbnailer
 
 LOG = logging.getLogger(".thumbnail")
+
+
+# Cache the Ghostscript executable path to avoid repeated searches.
+@lru_cache(maxsize=1)
+def find_ghostscript():
+    """Locate the Ghostscript executable."""
+
+    if os.name == "nt":
+        return (
+            shutil.which("gswin64c")
+            or shutil.which("gswin32c")
+            or shutil.which("gs")
+        )
+
+    return shutil.which("gs")
 
 
 # Cache the Poppler executable path to avoid repeated searches.
@@ -94,6 +109,76 @@ def find_pdftoppm():
     return None
 
 
+def render_poppler(pdftoppm, src_file, output_prefix, thumbscale):
+    """Render the first page of a PDF using Poppler."""
+
+    command = [
+        pdftoppm,
+        "-f", "1",
+        "-l", "1",
+        "-singlefile",
+        "-scale-to", str(int(thumbscale)),
+        "-png",
+        src_file,
+        output_prefix,
+    ]
+
+    subprocess.run(
+        command,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        timeout=30,
+    )
+
+
+def render_ghostscript(gs, src_file, output_prefix, thumbscale):
+    """Render the first page of a PDF using Ghostscript and Pillow."""
+
+    # Import Pillow locally so Poppler can operate without it.
+    from PIL import Image
+
+    output_png = output_prefix + ".png"
+
+    command = [
+        gs,
+        "-dSAFER",
+        "-dBATCH",
+        "-dNOPAUSE",
+        "-dFirstPage=1",
+        "-dLastPage=1",
+        "-sDEVICE=png16m",
+        "-r72",
+        f"-sOutputFile={output_png}",
+        src_file,
+    ]
+
+    subprocess.run(
+        command,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        timeout=30,
+    )
+
+    # Support both newer and older Pillow versions.
+    resampling = getattr(Image, "Resampling", Image)
+
+    # Resize while preserving the original page aspect ratio.
+    try:
+        with Image.open(output_png) as img:
+            img.thumbnail(
+                (int(thumbscale), int(thumbscale)),
+                resampling.LANCZOS,
+            )
+            img.save(output_png, "PNG")
+
+    except Image.DecompressionBombError as err:
+        raise OSError(
+            "Rendered PDF page exceeds Pillow's image size limit"
+        ) from err
+
+
 class PDFThumbnailer(Thumbnailer):
     """Generate a PNG thumbnail from the first page of a PDF."""
 
@@ -104,48 +189,48 @@ class PDFThumbnailer(Thumbnailer):
         if not self.is_supported(mime_type):
             return False
 
-        pdftoppm = find_pdftoppm()
-
-        if not pdftoppm:
-            LOG.warning(
-                "Poppler pdftoppm executable not found. "
-                "PDF thumbnails cannot be generated. "
-                "Install Poppler or configure PDFTHUMBNAILER_PDFTOPPM."
-            )
-            return False
-
         thumbscale = (
             THUMBSCALE_LARGE if size == SIZE_LARGE else THUMBSCALE
         )
 
-        try:
-            with tempfile.TemporaryDirectory() as temp_dir:
-                output_prefix = os.path.join(temp_dir, "pdf-thumb")
-                output_png = output_prefix + ".png"
+        # Try Ghostscript first, then Poppler.
+        renderers = (
+            ("Ghostscript", find_ghostscript, render_ghostscript),
+            ("Poppler", find_pdftoppm, render_poppler),
+        )
 
-                command = [
-                    pdftoppm,
-                    "-f", "1",
-                    "-l", "1",
-                    "-singlefile",
-                    "-scale-to", str(int(thumbscale)),
-                    "-png",
-                    src_file,
-                    output_prefix,
-                ]
+        for name, find_executable, render in renderers:
+            executable = find_executable()
 
-                subprocess.run(
-                    command,
-                    check=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                    timeout=30,
+            if not executable:
+                continue
+
+            try:
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    output_prefix = os.path.join(temp_dir, "pdf-thumb")
+                    output_png = output_prefix + ".png"
+
+                    render(
+                        executable,
+                        src_file,
+                        output_prefix,
+                        thumbscale,
+                    )
+
+                    os.replace(output_png, dest_file)
+
+                LOG.debug("PDF thumbnail generated using %s", name)
+                return True
+
+            except (OSError, subprocess.SubprocessError, ImportError) as err:
+                LOG.warning(
+                    "PDF thumbnail generation using %s failed: %s",
+                    name, err,
                 )
 
-                os.replace(output_png, dest_file)
-
-            return True
-
-        except (OSError, subprocess.SubprocessError) as err:
-            LOG.warning("PDF thumbnail generation failed: %s", err)
-            return False
+        LOG.warning(
+            "PDF thumbnail could not be generated using "
+            "Ghostscript or Poppler. Check that at least one "
+            "renderer is installed and working correctly."
+        )
+        return False

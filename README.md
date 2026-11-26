@@ -8,7 +8,7 @@ Each addon is maintained in its own subdirectory, containing its source code, us
 
 | Addon | Description | Supported Gramps versions |
 |---|---|---|
-| [PDF Thumbnailer](PDFThumbnailer/README.md) | Generates thumbnails of PDF media objects using Poppler. | 5.2 and 6.0 |
+| [PDF Thumbnailer](PDFThumbnailer/README.md) | Generates thumbnails of PDF media objects using Ghostscript or Poppler. | 5.2 and 6.0 |
 
 ## Installation
 

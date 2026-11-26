@@ -440,7 +440,17 @@ If necessary, test a clean installation by removing the installed PDF Thumbnaile
 
 The master development repository is outside the Gramps plugins directories and is unaffected by this procedure.
 
-Poppler must be installed for thumbnail generation to operate.
+**Rendering**
+
+- Ghostscript and Pillow are the recommended dependencies for thumbnail
+generation. Both are included in the tested Windows Gramps AIO64
+installations (5.2.3 and 6.0.8).
+
+- Poppler is an **optional** alternative and automatic fallback if Ghostscript
+is unavailable or fails.
+
+Only one working rendering method is required. See the addon README
+for installation and configuration instructions.
 
 ## 9. Publishing a release
 
@@ -454,10 +464,24 @@ git add gramps52/listings/addons-en.json
 git add gramps60/download/PDFThumbnailer.addon.tgz
 git add gramps60/listings/addons-en.json
 git add PDFThumbnailer/README.md
+git add README.md
 
 git diff --cached --check
 git diff --cached --stat
 ```
+
+Note that the distribution repository contains two README files:
+
+- `PDFThumbnailer/README.md` — the addon-specific README, which
+  contains installation, configuration and usage instructions for
+  PDF Thumbnailer.
+- `README.md` — the repository-level README, which describes the
+  repository and lists the available addons.
+
+The addon-specific README is copied from the master development
+repository. The repository-level README is maintained separately
+and should be reviewed and updated if necessary when publishing
+a release.
 
 Commit the changes using a message identifying the PDF Thumbnailer release version.
 
@@ -524,24 +548,38 @@ It is not necessary to increment the addon version, regenerate the listings or r
 
 The updated README will be included in both addon archives when the next release is prepared.
 
-## 11. Outstanding items following release 0.1.0
+## 11. Development following release 0.1.0
 
 The initial development repository was established after the publication of PDF Thumbnailer 0.1.0.
 
 The more complete Gramps 5.2 source files were adopted as the master files.
 
-The following items should be addressed before the next release:
+### Improvements implemented for release 0.1.1
 
-- Use the master Python source for both Gramps versions.
-- Include the copyright and GPL headers in both packages.
-- Use the correct author in both registration files.
-- Include the improved Poppler directory-search error handling in both packages.
-- Include the improved warning message when Poppler cannot be located.
-- Consider adding `help_url` to the registration file so that the standard Gramps listing generator includes the documentation URL. This is not essential because the shared `update_listing.py` utility currently sets the URL when preparing the distribution listings.
-- Test the unified source under both Gramps versions.
-- Obtain testing feedback from Linux and macOS users.
+- Unified Python source for Gramps 5.2 and 6.0.
+- Copyright and GPL headers in the master source and registration files.
+- Correct author information in the master registration file.
+- Improved Poppler directory-search error handling.
+- Ghostscript support as the preferred PDF renderer.
+- Automatic fallback to Poppler when Ghostscript is unavailable or fails.
+- Compatibility with older and newer Pillow resampling interfaces.
+- Handling of Pillow's `DecompressionBombError`, allowing fallback to Poppler.
+- Improved diagnostic logging and warning messages.
+- Updated documentation covering Ghostscript and optional Poppler installation.
+
+### Testing
 
 Release 0.1.0 was successfully installed and tested using Gramps 5.2.3 and Gramps 6.0.8 on Windows 10.
+
+The unified source for release 0.1.1 has been successfully tested under both Gramps versions, including Ghostscript and Poppler rendering, automatic renderer fallback, normal and large thumbnail sizes, and preservation of the original page aspect ratio.
+
+Additional testing included simulated renderer failures, unavailable dependencies, Pillow image size limit exception handling and thumbnail generation from large PDF documents.
+
+### Outstanding items
+
+- Verify that both release packages contain the unified source, copyright and GPL headers, and correct author information.
+- Consider adding `help_url` to the registration file so that the standard Gramps listing generator includes the documentation URL. This is not essential because the shared `update_listing.py` utility currently sets the URL when preparing the distribution listings.
+- Obtain testing feedback from Linux and macOS users.
 
 Linux and macOS testing has not yet been completed.
 
@@ -560,7 +598,8 @@ Linux and macOS testing has not yet been completed.
 - [ ] Commit the Gramps 6.0 packaging changes locally.
 - [ ] Verify both archives and listings.
 - [ ] Confirm that the DWE listing entries are unchanged.
-- [ ] Copy the archives, listings and README into the distribution repository.
+- [ ] Copy the archives, update the listings and copy the addon README into the distribution repository.
+- [ ] Update the distribution repository root README if necessary.
 - [ ] Test installation through the local addon projects.
 - [ ] Commit and publish the distribution files.
 - [ ] Verify installation through the public addon projects.
