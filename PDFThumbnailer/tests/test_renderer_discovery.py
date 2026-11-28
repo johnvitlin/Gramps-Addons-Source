@@ -72,6 +72,145 @@ class TestRendererDiscovery(unittest.TestCase):
 
         self.assertEqual(result, "C:/gs/bin/gswin32c.exe")
 
+    def test_windows_ghostscript_standard_directory(self):
+        root = Path("C:/Program Files/gs")
+        version_dir = root / "gs10.07.0"
+        expected = version_dir / "bin/gswin64c.exe"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.dict(
+                os.environ,
+                {"ProgramFiles": "C:/Program Files"},
+                clear=True,
+            ):
+                with patch.object(
+                    Path, "is_dir",
+                    lambda path: path in (root, version_dir),
+                ):
+                    with patch.object(
+                        Path, "iterdir",
+                        return_value=iter([version_dir]),
+                    ):
+                        with patch.object(
+                            Path, "is_file",
+                            lambda path: path == expected,
+                        ):
+                            with patch.object(
+                                pdf.os, "access", return_value=True
+                            ):
+                                result = pdf.find_windows_ghostscript()
+
+        self.assertEqual(result, str(expected))
+
+    def test_windows_ghostscript_x86_directory(self):
+        root = Path("C:/Program Files (x86)/gs")
+        version_dir = root / "gs10.07.0"
+        expected = version_dir / "bin/gswin32c.exe"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.dict(
+                os.environ,
+                {
+                    "ProgramFiles": "C:/Program Files",
+                    "ProgramFiles(x86)": "C:/Program Files (x86)",
+                },
+                clear=True,
+            ):
+                with patch.object(
+                    Path, "is_dir",
+                    lambda path: path in (root, version_dir),
+                ):
+                    with patch.object(
+                        Path, "iterdir",
+                        return_value=iter([version_dir]),
+                    ):
+                        with patch.object(
+                            Path, "is_file",
+                            lambda path: path == expected,
+                        ):
+                            with patch.object(
+                                pdf.os, "access", return_value=True
+                            ):
+                                result = pdf.find_windows_ghostscript()
+
+        self.assertEqual(result, str(expected))
+
+    def test_windows_ghostscript_missing(self):
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.object(
+                Path, "is_dir", return_value=False
+            ):
+                result = pdf.find_windows_ghostscript()
+
+        self.assertIsNone(result)
+
+    def test_windows_ghostscript_non_executable(self):
+        root = Path("C:/Program Files/gs")
+        version_dir = root / "gs10.07.0"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.dict(
+                os.environ,
+                {"ProgramFiles": "C:/Program Files"},
+                clear=True,
+            ):
+                with patch.object(
+                    Path, "is_dir",
+                    lambda path: path in (root, version_dir),
+                ):
+                    with patch.object(
+                        Path, "iterdir",
+                        return_value=iter([version_dir]),
+                    ):
+                        with patch.object(
+                            Path, "is_file", return_value=True
+                        ):
+                            with patch.object(
+                                pdf.os, "access", return_value=False
+                            ):
+                                result = pdf.find_windows_ghostscript()
+
+        self.assertIsNone(result)
+
+    def test_windows_ghostscript_search_disabled_on_linux(self):
+        with patch.object(pdf.os, "name", "posix"):
+            with patch.object(Path, "is_dir") as is_dir:
+                result = pdf.find_windows_ghostscript()
+
+        self.assertIsNone(result)
+        is_dir.assert_not_called()
+
+    def test_windows_ghostscript_directory_fallback(self):
+        expected = "C:/Program Files/gs/gs10.07.0/bin/gswin64c.exe"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.object(
+                pdf.shutil, "which", return_value=None
+            ):
+                with patch.object(
+                    pdf, "find_windows_ghostscript",
+                    return_value=expected,
+                ) as find_windows:
+                    result = pdf.find_ghostscript()
+
+        self.assertEqual(result, expected)
+        find_windows.assert_called_once_with()
+
+    def test_windows_ghostscript_path_precedence(self):
+        expected = "C:/custom/bin/gswin64c.exe"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.object(
+                pdf.shutil, "which", return_value=expected
+            ):
+                with patch.object(
+                    pdf, "find_windows_ghostscript"
+                ) as find_windows:
+                    result = pdf.find_ghostscript()
+
+        self.assertEqual(result, expected)
+        find_windows.assert_not_called()
+
     def test_linux_ghostscript_on_path(self):
         with patch.object(pdf.os, "name", "posix"):
             with patch.object(pdf.sys, "platform", "linux"):

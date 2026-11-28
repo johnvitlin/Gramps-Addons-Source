@@ -129,6 +129,44 @@ def find_macos_executable(name):
     return None
 
 
+def find_windows_ghostscript():
+    """Find Ghostscript in standard Windows installation directories."""
+    if os.name != "nt":
+        return None
+
+    roots = (
+        Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "gs",
+        Path(os.environ.get(
+            "ProgramFiles(x86)", "C:/Program Files (x86)"
+        )) / "gs",
+    )
+
+    for root in roots:
+        if not root.is_dir():
+            continue
+
+        try:
+            version_dirs = [
+                directory
+                for directory in root.iterdir()
+                if directory.is_dir()
+            ]
+        except OSError as err:
+            LOG.debug(
+                "Cannot search Ghostscript directory %s: %s",
+                root, err,
+            )
+            continue
+
+        for version_dir in sorted(version_dirs, reverse=True):
+            for name in ("gswin64c.exe", "gswin32c.exe"):
+                candidate = version_dir / "bin" / name
+                if candidate.is_file() and os.access(candidate, os.X_OK):
+                    return str(candidate)
+
+    return None
+
+
 # Cache the Ghostscript executable path to avoid repeated searches.
 @lru_cache(maxsize=1)
 def find_ghostscript():
@@ -144,6 +182,7 @@ def find_ghostscript():
                 shutil.which("gswin64c")
                 or shutil.which("gswin32c")
                 or shutil.which("gs")
+                or find_windows_ghostscript()
             )
         else:
             executable = (
