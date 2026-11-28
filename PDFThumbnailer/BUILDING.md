@@ -949,7 +949,7 @@ The following improvements were implemented:
   installation directories.
 - Numerical version ordering when searching multiple
   Windows Ghostscript installations, with fallback to
-  older installations if necessary. 
+  older installations if necessary.
 - Support for environment variables specifying the Ghostscript
   and Poppler executable paths.
 - Support for an optional, version-specific
