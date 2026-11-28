@@ -17,8 +17,10 @@ PDF Thumbnailer uses Ghostscript as its preferred PDF renderer, with Poppler ava
 - Preserves the aspect ratio of the original PDF page.
 - Uses Ghostscript as the preferred PDF renderer.
 - Automatically falls back to Poppler if Ghostscript is unavailable or fails.
-- Automatically searches for the rendering executables.
+- Automatically searches for rendering executables on Windows, Linux and macOS.
+- Supports optional configuration of renderer executable paths.
 - Caches discovered executable paths to avoid repeated searches.
+- Generates temporary rendering files on the same filesystem as the destination thumbnail.
 - Supports Gramps 5.2 and 6.0.
 
 ## Requirements
@@ -70,21 +72,40 @@ If PDF Thumbnailer is working correctly, no further installation is required.
 
 ### Windows
 
-Ghostscript is included in the tested Windows Gramps AIO64 installations. PDF Thumbnailer automatically locates the bundled Ghostscript executable without requiring any additional configuration.
+Ghostscript is included in the tested Windows Gramps AIO64
+installations (5.2.3 and 6.0.8). PDF Thumbnailer automatically
+locates the bundled Ghostscript executable without requiring
+any additional configuration.
 
-If Ghostscript is not available in your Gramps installation, it can be downloaded from the official Ghostscript website:
+If Ghostscript is not available in your Gramps installation,
+it can be downloaded from the official Ghostscript website:
 
 **[Ghostscript Downloads](https://ghostscript.com/releases/)**
 
-After installing Ghostscript, ensure that its `bin` directory is included in the `PATH` accessible to Gramps.
-
-PDF Thumbnailer searches for the following Ghostscript executables, in order:
+PDF Thumbnailer searches the PATH accessible to Gramps for
+the following Ghostscript executables, in order:
 
 - `gswin64c.exe`
 - `gswin32c.exe`
 - `gs.exe`
 
-Restart Gramps after installing Ghostscript or changing the system `PATH`.
+If Ghostscript is not found on the PATH, PDF Thumbnailer
+also searches the standard Ghostscript installation
+directories under:
+
+- `C:\Program Files\gs`
+- `C:\Program Files (x86)\gs`
+
+Version-numbered installation subdirectories are supported.
+
+It is therefore normally unnecessary to modify the system PATH
+after installing Ghostscript in a standard location.
+
+If Ghostscript is installed elsewhere and cannot be found
+automatically, see **Optional renderer configuration** below.
+
+Restart Gramps after installing Ghostscript or changing
+its configuration.
 
 ### Linux
 
@@ -136,9 +157,27 @@ brew install ghostscript
 sudo port install ghostscript
 ```
 
-Ensure that the `gs` executable is available on the `PATH` accessible to Gramps.
+PDF Thumbnailer first searches the PATH accessible to Gramps.
 
-Note that applications launched from the graphical desktop may have a different `PATH` from applications launched from a terminal.
+If Ghostscript is not found on the PATH, PDF Thumbnailer
+also searches the following standard installation directories:
+
+- `/opt/homebrew/bin` (Homebrew on Apple Silicon)
+- `/usr/local/bin` (Homebrew on Intel Macs)
+- `/opt/local/bin` (MacPorts)
+
+Applications launched from the graphical desktop may have a
+different PATH from applications launched from a terminal.
+
+Searching these additional directories allows PDF Thumbnailer
+to locate Ghostscript even when the graphical application
+does not inherit the terminal's PATH.
+
+If Ghostscript is installed elsewhere and cannot be found
+automatically, see **Optional renderer configuration** below.
+
+Restart Gramps after installing Ghostscript or changing
+its configuration.
 
 ### Pillow
 
@@ -197,7 +236,8 @@ PDF Thumbnailer automatically searches several common installation directories, 
 
 Both direct installations and version-numbered subdirectories are supported. The addon also searches the system `PATH`.
 
-If Poppler is installed elsewhere and cannot be found automatically, see **Optional Poppler configuration** below.
+If Poppler is installed elsewhere and cannot be found automatically,
+see **Optional renderer configuration** below.
 
 ### Installing Poppler on Linux
 
@@ -205,19 +245,125 @@ Install Poppler using your distribution's package manager. Ensure that `pdftoppm
 
 ### Installing Poppler on macOS
 
-Install Poppler using a suitable package manager and ensure that `pdftoppm` is available on the `PATH` accessible to Gramps.
+Poppler can be installed using a package manager such as
+Homebrew or MacPorts.
 
-### Optional Poppler configuration
+**Homebrew**
 
-Advanced users can specify the full path to the Poppler executable using the environment variable:
+    brew install poppler
 
-`PDFTHUMBNAILER_PDFTOPPM`
+**MacPorts**
 
-This is normally unnecessary when Poppler can be found automatically.
+    sudo port install poppler
 
-This setting specifies the location of the Poppler executable. It does not override the preference for Ghostscript.
+PDF Thumbnailer first searches the PATH accessible to Gramps
+for the `pdftoppm` executable.
 
-Restart Gramps after changing this setting.
+If the executable is not found on the PATH, PDF Thumbnailer
+also searches the following standard installation directories:
+
+- `/opt/homebrew/bin`
+- `/usr/local/bin`
+- `/opt/local/bin`
+
+This additional search is particularly useful when Gramps
+is launched from the graphical desktop.
+
+If Poppler is installed elsewhere and cannot be found
+automatically, see **Optional renderer configuration** below.
+
+## Optional renderer configuration
+
+PDF Thumbnailer automatically searches for Ghostscript and Poppler. In most installations, no additional configuration is required.
+
+However, if a rendering executable is installed in a non-standard location, its full path can be specified using an optional configuration file or an environment variable.
+
+### Configuration file
+
+Create a plain text file named `pdfthumbnailer.ini` in the version-specific Gramps configuration directory.
+
+For example, on Windows, the usual locations are:
+
+- Gramps 5.2: `%APPDATA%\gramps\gramps52\pdfthumbnailer.ini`
+- Gramps 6.0: `%APPDATA%\gramps\gramps60\pdfthumbnailer.ini`
+
+On Linux and macOS, use the corresponding version-specific Gramps configuration directory for your installation.
+
+The configuration file is separate for each Gramps version, allowing different renderer configurations to be used with Gramps 5.2 and Gramps 6.0.
+
+The file is not created automatically by PDF Thumbnailer.
+
+An example configuration file for Windows is:
+
+```ini
+[paths]
+gs = C:/Program Files/gs/gs10.07.0/bin/gswin64c.exe
+pdftoppm = C:/Tools/Poppler/poppler-26.09.0/Library/bin/pdftoppm.exe
+```
+
+An example configuration file for macOS is:
+
+```ini
+[paths]
+gs = /opt/homebrew/bin/gs
+pdftoppm = /opt/homebrew/bin/pdftoppm
+```
+
+An example configuration file for Linux is:
+
+```ini
+[paths]
+gs = /usr/bin/gs
+pdftoppm = /usr/bin/pdftoppm
+```
+
+These paths are examples only. Use the actual executable paths appropriate to your installation.
+
+- Either or both executable paths may be specified.
+- Use full executable paths, including the executable filename.
+- Paths containing spaces do not require quotation marks.
+- A leading `~` is supported for paths relative to the user's home directory.
+- Omitted or empty settings allow normal automatic discovery.
+
+Restart Gramps after creating or modifying the configuration file.
+
+### Environment variables
+
+Alternatively, advanced users can specify executable paths using the following environment variables:
+
+| Environment variable | Executable |
+|---|---|
+| `PDFTHUMBNAILER_GS` | Ghostscript |
+| `PDFTHUMBNAILER_PDFTOPPM` | Poppler's `pdftoppm` |
+
+These environment variables must be accessible to the Gramps process.
+
+Environment variables take precedence over settings in the configuration file.
+
+Restart Gramps after changing these settings.
+
+### Executable discovery order
+
+For each renderer, PDF Thumbnailer searches for its executable in the following order:
+
+1. The corresponding environment variable, if specified.
+2. The corresponding setting in `pdfthumbnailer.ini`, if specified.
+3. The PATH accessible to Gramps.
+4. Additional platform-specific installation directories, where applicable.
+
+If a configured executable cannot be found or is not executable, PDF Thumbnailer logs a warning and continues searching.
+
+If the configuration file cannot be read or contains invalid syntax, PDF Thumbnailer logs a warning and continues using automatic executable discovery.
+
+The discovered executable paths and configuration are cached during the Gramps session to avoid repeated searches.
+
+### Renderer preference
+
+Specifying an executable path does not change the renderer preference.
+
+Ghostscript remains the preferred renderer. Poppler is used if Ghostscript is unavailable or fails to generate a thumbnail.
+
+Only one working rendering method is required.
 
 ## Troubleshooting
 
@@ -227,31 +373,110 @@ If PDF thumbnails are not being generated, check the following:
 - The PDF file is accessible and its media type is recognised as `application/pdf`.
 - Ghostscript and Pillow are available within the Gramps environment, or Poppler is available as an alternative.
 - Any required rendering executable can be located by PDF Thumbnailer.
+- Any explicitly configured executable paths are correct.
 
-PDF Thumbnailer writes warning messages to the Gramps log if a rendering attempt fails or neither rendering method can generate a thumbnail.
+Remember that the PATH available to Gramps may differ from
+the PATH available in a terminal, particularly when Gramps
+is launched from the graphical desktop.
 
-When debug logging is enabled for thumbnail generation, PDF Thumbnailer also reports which renderer successfully generated the thumbnail.
+If automatic executable discovery is unsuccessful, see
+**Optional renderer configuration** above.
+
+### Diagnostic logging
+
+PDF Thumbnailer writes warning messages to the Gramps log
+if a rendering attempt fails, a configured executable
+cannot be found, or neither rendering method can generate
+a thumbnail.
+
+Additional diagnostic information can be obtained by
+starting Gramps from a terminal with the following
+command-line option:
+
+```bash
+gramps --debug=.thumbnail
+```
+
+On Windows, it may be necessary to specify the full path
+to the Gramps executable.
+
+The debug output includes:
+
+- Successful loading of the optional configuration file, if present.
+- The executable paths discovered for Ghostscript and Poppler.
+- The PATH accessible to Gramps when an executable cannot be found.
+- Which renderer successfully generated a thumbnail.
+
+Gramps caches generated thumbnails. If a thumbnail already
+exists in the cache, PDF Thumbnailer may not be called again
+when the thumbnail is displayed.
+
+For diagnostic testing, importing a copy of a PDF under
+a different filename can help ensure that a new thumbnail
+is generated.
 
 ## Tested environments
 
-PDF Thumbnailer version 0.1.1 has been successfully tested on Windows with:
+### Windows
 
-- Gramps AIO64 5.2.3, including Ghostscript 10.03.1.
-- Gramps AIO64 6.0.8, including Ghostscript 10.07.0.
+PDF Thumbnailer has been successfully tested with:
 
-Testing has included:
+- Gramps AIO64 5.2.3, including bundled Ghostscript 10.03.1.
+- Gramps AIO64 6.0.8, including bundled Ghostscript 10.07.0.
+- Separately installed Ghostscript 10.07.0.
+- Separately installed Poppler 26.09.0.
 
-- Automatic discovery of Ghostscript and Poppler.
-- Ghostscript and Poppler thumbnail generation.
+Runtime testing within both Gramps versions has confirmed
+successful thumbnail generation using both Ghostscript
+and Poppler.
+
+### Linux
+
+PDF Thumbnailer version 0.1.1 has been reported to work
+successfully on Fedora 45 with Gramps 6.0.8.
+
+Feedback from Linux users identified a problem when temporary
+rendering files and the destination thumbnail cache were
+located on different filesystems.
+
+The implementation has been revised to generate temporary
+rendering files on the same filesystem as the destination
+thumbnail.
+
+Native Linux testing of the revised implementation is pending.
+
+### macOS
+
+Feedback from macOS users confirmed successful thumbnail
+generation when Gramps was launched from a terminal, but
+identified executable discovery problems when Gramps was
+launched from the graphical desktop.
+
+Additional automatic executable discovery locations and
+optional renderer configuration have been implemented to
+address these problems.
+
+Native macOS testing of the revised implementation is pending.
+
+### Automated testing
+
+Automated unit tests and standalone rendering integration
+tests cover:
+
+- Renderer configuration files and environment variables.
+- Executable discovery and search priorities.
+- Simulated Windows, Linux and macOS executable discovery.
 - Automatic fallback to Poppler.
+- Handling of unavailable renderers and rendering failures.
 - Normal and large thumbnail sizes.
 - Preservation of the original page aspect ratio.
-- Graceful handling of unavailable renderers and simulated rendering failures.
-- Thumbnail generation from large PDF documents.
+- Temporary directory placement and cleanup.
+- Preservation of existing thumbnails when rendering fails.
 
-PDF Thumbnailer has been designed to support Linux and macOS, but has not yet been tested on those platforms.
+All 57 unit tests and four standalone rendering integration
+tests passed during development of the compatibility improvements.
 
-Feedback from Linux and macOS users is welcome.
+Feedback from Linux and macOS users is particularly welcome.
 
 ## Licence
 
