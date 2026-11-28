@@ -183,6 +183,113 @@ class TestRendererConfig(unittest.TestCase):
             "/second/bin/gs",
         )
 
+    def test_version_specific_configuration(self):
+        gramps52 = self.config_dir / "gramps52"
+        gramps60 = self.config_dir / "gramps60"
+
+        gramps52.mkdir()
+        gramps60.mkdir()
+
+        (gramps52 / "pdfthumbnailer.ini").write_text(
+            "[paths]\ngs = /version52/bin/gs\n",
+            encoding="utf-8",
+        )
+
+        (gramps60 / "pdfthumbnailer.ini").write_text(
+            "[paths]\ngs = /version60/bin/gs\n",
+            encoding="utf-8",
+        )
+
+        with patch.object(pdf, "VERSION_DIR", str(gramps52)):
+            self.clear_caches()
+            config52 = pdf.load_renderer_config()
+
+        with patch.object(pdf, "VERSION_DIR", str(gramps60)):
+            self.clear_caches()
+            config60 = pdf.load_renderer_config()
+
+        self.assertEqual(
+            config52.get("paths", "gs"),
+            "/version52/bin/gs",
+        )
+
+        self.assertEqual(
+            config60.get("paths", "gs"),
+            "/version60/bin/gs",
+        )
+
+    def test_version_specific_configuration(self):
+        gramps52 = self.config_dir / "gramps52"
+        gramps60 = self.config_dir / "gramps60"
+
+        gramps52.mkdir()
+        gramps60.mkdir()
+
+        (gramps52 / "pdfthumbnailer.ini").write_text(
+            "[paths]\ngs = /version52/bin/gs\n",
+            encoding="utf-8",
+        )
+
+        (gramps60 / "pdfthumbnailer.ini").write_text(
+            "[paths]\ngs = /version60/bin/gs\n",
+            encoding="utf-8",
+        )
+
+        with patch.object(pdf, "VERSION_DIR", str(gramps52)):
+            self.clear_caches()
+            config52 = pdf.load_renderer_config()
+
+        with patch.object(pdf, "VERSION_DIR", str(gramps60)):
+            self.clear_caches()
+            config60 = pdf.load_renderer_config()
+
+        self.assertEqual(
+            config52.get("paths", "gs"),
+            "/version52/bin/gs",
+        )
+
+        self.assertEqual(
+            config60.get("paths", "gs"),
+            "/version60/bin/gs",
+        )
+
+    def test_invalid_config_falls_back_to_path(self):
+        self.write_config("[paths]\ngs = /invalid/bin/gs\n")
+
+        with patch.object(
+            pdf.os.path, "isfile", return_value=False
+        ):
+            with patch.object(
+                pdf.shutil, "which",
+                return_value="/system/bin/gs",
+            ):
+                with self.assertLogs(pdf.LOG, level="WARNING"):
+                    result = pdf.find_ghostscript()
+
+        self.assertEqual(result, "/system/bin/gs")
+
+    def test_poppler_only_configuration(self):
+        self.write_config(
+            "[paths]\npdftoppm = /example/bin/pdftoppm\n"
+        )
+
+        with patch.object(
+            pdf.os.path, "isfile", return_value=True
+        ):
+            with patch.object(
+                pdf.os, "access", return_value=True
+            ):
+                ghostscript = pdf.find_configured_executable(
+                    "PDFTHUMBNAILER_GS", "gs"
+                )
+
+                poppler = pdf.find_configured_executable(
+                    "PDFTHUMBNAILER_PDFTOPPM", "pdftoppm"
+                )
+
+        self.assertIsNone(ghostscript)
+        self.assertEqual(poppler, "/example/bin/pdftoppm")
+
 
 if __name__ == "__main__":
     unittest.main()

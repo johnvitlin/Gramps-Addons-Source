@@ -203,6 +203,71 @@ class TestRendererDiscovery(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(which.call_count, 1)
 
+    def test_windows_poppler_standard_directory(self):
+        expected = Path("C:/Poppler/Library/bin/pdftoppm.exe")
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.object(
+                pdf.shutil, "which", return_value=None
+            ):
+                with patch.object(
+                    pdf, "find_macos_executable",
+                    return_value=None,
+                ):
+                    with patch.object(
+                        Path, "is_dir", return_value=False
+                    ):
+                        with patch.object(
+                            Path, "is_file",
+                            lambda path: path == expected,
+                        ):
+                            result = pdf.find_pdftoppm()
+
+        self.assertEqual(result, str(expected))
+
+    def test_windows_poppler_version_directory(self):
+        root = Path("C:/Poppler")
+        version_dir = root / "poppler-26.01.0"
+        expected = version_dir / "Library/bin/pdftoppm.exe"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.object(
+                pdf.shutil, "which", return_value=None
+            ):
+                with patch.object(
+                    pdf, "find_macos_executable",
+                    return_value=None,
+                ):
+                    with patch.object(
+                        Path, "is_dir",
+                        lambda path: path in (root, version_dir),
+                    ):
+                        with patch.object(
+                            Path, "iterdir",
+                            return_value=iter([version_dir]),
+                        ):
+                            with patch.object(
+                                Path, "is_file",
+                                lambda path: path == expected,
+                            ):
+                                result = pdf.find_pdftoppm()
+
+        self.assertEqual(result, str(expected))
+
+    def test_macos_directory_precedence(self):
+        expected = Path("/opt/homebrew/bin") / "gs"
+
+        with patch.object(pdf.sys, "platform", "darwin"):
+            with patch.object(
+                Path, "is_file", return_value=True
+            ):
+                with patch.object(
+                    pdf.os, "access", return_value=True
+                ):
+                    result = pdf.find_macos_executable("gs")
+
+        self.assertEqual(result, str(expected))
+
 
 if __name__ == "__main__":
     unittest.main()
