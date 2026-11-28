@@ -164,9 +164,11 @@ Warnings about unavailable translations or PyICU may appear when using the local
 
 The unit tests do not require actual Ghostscript or Poppler installations.
 
-During development of the cross-platform compatibility improvements, all 60 unit tests passed.
+During development of the cross-platform compatibility improvements, the complete unit test suite passed on both Windows and Ubuntu Linux running under Windows Subsystem for Linux (WSL).
 
-Platform-specific discovery tests simulate Windows, Linux and macOS conditions. They do not replace testing on the actual operating systems.
+Platform-specific discovery tests simulate Windows, Linux and macOS conditions. Platform simulation is isolated from Python's shared operating system modules to avoid interfering with native filesystem handling.
+
+These simulated tests do not replace testing on the actual operating systems.
 
 ### 2.3 Standalone rendering integration tests
 
@@ -212,7 +214,9 @@ The generated thumbnail images are retained in a temporary test directory whose 
 
 Inspect the images visually to confirm that the first page has been rendered correctly. Remove the temporary test directory when the images are no longer required.
 
-All four standalone rendering integration tests passed during development of the compatibility improvements.
+All standalone rendering integration tests passed on both Windows and Ubuntu Linux (WSL) during development of the compatibility improvements.
+
+Both renderers produced identical thumbnail dimensions on the two operating systems when using the same sample PDF.
 
 ### 2.4 Isolated Gramps runtime testing environments
 
@@ -463,6 +467,203 @@ The temporary renderer order change must not appear in the development repositor
 
 The isolated Gramps environments may be retained for future development and release testing.
 
+### 2.9 Linux testing using WSL
+
+Windows Subsystem for Linux (WSL) provides an additional development testing environment without requiring a separate Linux computer.
+
+During development of the cross-platform compatibility improvements, Ubuntu 22.04 LTS running under WSL 2 was used successfully for unit testing, executable discovery, actual PDF rendering and cross-filesystem integration testing.
+
+#### Installing the Linux dependencies
+
+From the Ubuntu terminal:
+
+```bash
+sudo apt update
+sudo apt install git python3 python3-gi python3-pil \
+    ghostscript poppler-utils
+```
+
+Verify the installed components:
+
+```bash
+python3 --version
+git --version
+gs --version
+pdftoppm -v
+python3 -c "import gi; import PIL; print(PIL.__version__)"
+```
+
+#### Obtaining the Gramps source code
+
+Clone the Gramps source repository into the Linux home directory:
+
+```bash
+cd ~
+
+git clone --branch maintenance/gramps52 --single-branch \
+    https://github.com/gramps-project/gramps.git
+```
+
+Verify that the Gramps Python modules can be imported:
+
+```bash
+PYTHONPATH="$HOME/gramps" \
+    python3 -c "from gramps.gen.const import VERSION_DIR; print(VERSION_DIR)"
+```
+
+Warnings about unavailable translations or PyICU may appear when using the Gramps source repository directly.
+
+A complete Gramps graphical installation is not required for these standalone tests.
+
+#### Creating a Linux development test repository
+
+During compatibility development, a separate Windows development repository was used for the `pdf-compatibility` branch.
+
+The repository was cloned directly from the Windows filesystem into the Linux home directory:
+
+```bash
+cd ~
+
+git clone --no-local --progress --branch pdf-compatibility --single-branch \
+    /mnt/c/Users/john2/Gramps-Addons-Source-Compatibility \
+    Gramps-Addons-Source-Compatibility
+```
+
+The `--no-local` option was required because the initial clone using Git's local filesystem optimisations did not complete.
+
+This creates an independent Git repository on the Linux filesystem without requiring unpublished development changes to be pushed to GitHub.
+
+For future development, adjust the source repository path and branch name as appropriate.
+
+#### Synchronising development changes
+
+Make and commit source code changes in the primary Windows development repository.
+
+From the Ubuntu terminal, update the Linux test repository:
+
+```bash
+cd ~/Gramps-Addons-Source-Compatibility/PDFThumbnailer
+
+git pull --ff-only
+
+git status --short --branch
+git log -1 --oneline
+```
+
+Confirm that the latest commit matches the Windows development repository.
+
+#### Running the unit tests
+
+From the Linux PDFThumbnailer development directory:
+
+```bash
+PYTHONPATH="$HOME/gramps" \
+    python3 -m unittest discover -s tests -p "test_*.py" -v
+```
+
+#### Running the standalone rendering integration tests
+
+Copy a suitable A4 portrait sample PDF to a dedicated Linux test directory.
+
+For example:
+
+```bash
+mkdir -p ~/Gramps-PDF-Test
+
+cp "/mnt/c/path/to/sample.pdf" \
+    ~/Gramps-PDF-Test/sample.pdf
+```
+
+Replace the example source path with the actual location of the sample PDF.
+
+Run the integration tests:
+
+```bash
+PYTHONPATH="$HOME/gramps" \
+    python3 tests/check_pdf_rendering.py \
+    "$HOME/Gramps-PDF-Test/sample.pdf"
+```
+
+Both Ghostscript and Poppler should be discovered automatically when installed using the Ubuntu package manager.
+
+Inspect the test results and generated thumbnail images.
+
+WSL testing provides useful verification of Linux compatibility, but does not replace testing within a native Linux Gramps desktop installation.
+
+### 2.10 Cross-filesystem integration testing
+
+The script:
+
+`tests/check_cross_filesystem.py`
+
+provides a regression test for the cross-filesystem file replacement problem reported by a Linux user following release 0.1.1.
+
+The original implementation generated temporary rendering files in the system temporary directory. Moving the generated thumbnail into the destination cache using `os.replace()` failed when the two locations were on different filesystems.
+
+The revised implementation creates its temporary rendering directory on the same filesystem as the destination thumbnail, allowing atomic file replacement to be retained.
+
+#### Test environment
+
+The integration test requires:
+
+- Access to the Gramps Python modules.
+- Working installations of Ghostscript and Poppler.
+- Pillow.
+- A suitable source PDF.
+- An existing writable destination directory on a different filesystem from the system temporary directory.
+
+Unlike the standalone rendering integration test described in section 2.3, this test does not require an A4 portrait PDF.
+
+Under WSL, the Linux filesystem and the mounted Windows filesystem provide suitable locations for reproducing the original problem.
+
+Verify the filesystem types and device identifiers:
+
+```bash
+df -T /tmp "$HOME" /mnt/c
+
+stat -c '%d %n' /tmp "$HOME" /mnt/c
+```
+
+The system temporary directory and the intended destination directory must have different filesystem device identifiers.
+
+#### Running the integration test
+
+Create a dedicated destination directory on the Windows filesystem:
+
+```bash
+mkdir -p /mnt/c/Users/john2/Gramps-PDF-Test/cross-filesystem
+```
+
+From the Linux PDFThumbnailer development directory, run:
+
+```bash
+PYTHONPATH="$HOME/gramps" \
+    python3 tests/check_cross_filesystem.py \
+    "$HOME/Gramps-PDF-Test/sample.pdf" \
+    "/mnt/c/Users/john2/Gramps-PDF-Test/cross-filesystem"
+```
+
+The script:
+
+- Verifies that the system temporary and destination directories are on different filesystems.
+- Reproduces the original cross-device file replacement error (`EXDEV`).
+- Tests the revised thumbnail generation implementation independently with Ghostscript and Poppler.
+- Verifies the generated PNG images and expected thumbnail dimensions.
+- Checks that temporary rendering directories have been removed.
+
+Each execution creates a unique output directory within the supplied destination directory.
+
+The generated thumbnails are retained for visual inspection. Remove the output directory when the images are no longer required.
+
+A successful test run should report no failed checks.
+
+#### Verified results
+
+During compatibility development, the original cross-device replacement error was successfully reproduced under Ubuntu Linux running in WSL.
+
+The revised implementation successfully generated thumbnails using both Ghostscript and Poppler under the same filesystem conditions.
+
+All cross-filesystem integration checks passed, including image validation and temporary directory cleanup.
 
 ## 3. Version management
 
@@ -962,28 +1163,39 @@ The following improvements were implemented:
   integration tests.
 - Consistent copyright and GPL licence headers in all
   Python test files.
+- Isolation of platform simulation in executable discovery
+  tests to support execution on different operating systems.
+- Addition of a standalone cross-filesystem integration
+  regression test.
 
 ### Compatibility testing
 
 The following tests were completed successfully:
 
-- 60 automated unit tests.
-- Four standalone rendering integration tests covering
-  both renderers and both thumbnail sizes.
+- Automated unit tests on Windows and Ubuntu Linux (WSL).
+- Standalone rendering integration tests on both platforms,
+  covering both renderers and both thumbnail sizes.
+- Automatic discovery of Ghostscript and Poppler on Linux.
+- Reproduction of the original cross-filesystem replacement
+  error under WSL.
+- Successful cross-filesystem thumbnail generation using
+  both renderers with the revised implementation.
 - Runtime testing in isolated Gramps 5.2.3 and 6.0.8
   environments on Windows 10.
 - Independent Ghostscript and Poppler rendering within
   both Gramps versions.
 - Automatic discovery of bundled Ghostscript executables
-  and a separately installed Poppler executable.
-- Visual inspection of generated thumbnails.
+  and a separately installed Poppler executable on Windows.
+- Visual inspection of generated thumbnails on Windows.
 - Verification of thumbnail cache isolation.
 
 Release 0.1.1 was also reported to work successfully on
 Fedora Linux with Gramps 6.0.8.
 
-The revised compatibility implementation has not yet been
-tested on native Linux or macOS systems.
+The revised compatibility implementation has been tested
+under Ubuntu Linux running in WSL. Native Linux desktop
+and macOS testing of the revised implementation remain
+outstanding.
 
 ### Outstanding items
 
@@ -993,8 +1205,8 @@ tested on native Linux or macOS systems.
   for both supported Gramps versions.
 - Obtain native Linux and macOS testing feedback for the
   revised compatibility implementation.
-- Verify that the automated unit tests can run on native
-  Linux and macOS systems.
+- Verify that the automated unit tests can run on macOS.
+- Investigate Gramps graphical runtime testing under WSL.
 - Consider extending the standalone rendering integration
   tests to support page sizes and orientations other than
   A4 portrait.
@@ -1011,6 +1223,7 @@ tested on native Linux or macOS systems.
 - [ ] Update BUILDING.md if necessary.
 - [ ] Run all automated unit tests.
 - [ ] Run the standalone rendering integration tests.
+- [ ] Run the cross-filesystem integration test where suitable filesystems are available.
 - [ ] Visually inspect the generated test thumbnails.
 - [ ] Test within isolated Gramps 5.2 and Gramps 6.0 environments.
 - [ ] Test Ghostscript and Poppler independently in both Gramps versions.

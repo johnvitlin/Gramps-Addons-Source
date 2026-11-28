@@ -443,7 +443,27 @@ The implementation has been revised to generate temporary
 rendering files on the same filesystem as the destination
 thumbnail.
 
-Native Linux testing of the revised implementation is pending.
+The revised implementation has been successfully tested
+on Ubuntu 22.04 LTS running under Windows Subsystem for
+Linux (WSL 2), using:
+
+- Python 3.10.12.
+- Ghostscript 9.55.0.
+- Poppler 22.02.0.
+- Pillow 9.0.1.
+
+The automated unit tests and standalone rendering integration
+tests passed successfully.
+
+Both Ghostscript and Poppler were discovered automatically
+without additional configuration.
+
+The original cross-filesystem error was intentionally reproduced, and
+successful thumbnail generation using both renderers was
+verified with the revised implementation.
+
+Native Linux desktop testing of the revised implementation
+is pending.
 
 ### macOS
 
@@ -460,8 +480,8 @@ Native macOS testing of the revised implementation is pending.
 
 ### Automated testing
 
-Automated unit tests and standalone rendering integration
-tests cover:
+Automated unit tests, standalone rendering integration tests
+and cross-filesystem integration tests cover:
 
 - Renderer configuration files and environment variables.
 - Executable discovery and search priorities.
@@ -472,9 +492,16 @@ tests cover:
 - Preservation of the original page aspect ratio.
 - Temporary directory placement and cleanup.
 - Preservation of existing thumbnails when rendering fails.
+- Thumbnail generation across different filesystems.
 
-All 60 unit tests and four standalone rendering integration
-tests passed during development of the compatibility improvements.
+All automated unit tests and standalone rendering integration
+tests passed on both Windows and Ubuntu Linux (WSL) during
+development of the compatibility improvements.
+
+The cross-filesystem integration tests also passed under WSL.
+
+Further details of the development testing procedures are
+available in BUILDING.md in the source repository.
 
 Feedback from Linux and macOS users is particularly welcome.
 
