@@ -25,6 +25,7 @@ import logging
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -35,10 +36,52 @@ from gramps.gen.plug import Thumbnailer
 LOG = logging.getLogger(".thumbnail")
 
 
+def find_configured_executable(variable):
+    """Locate an executable specified by an environment variable."""
+
+    configured = os.environ.get(variable)
+
+    if configured:
+        if os.path.isfile(configured) and os.access(configured, os.X_OK):
+            return configured
+
+        LOG.warning(
+            "Configured executable in %s not found or not executable: %s",
+            variable, configured,
+        )
+
+    return None
+
+
+def find_macos_executable(name):
+    """Search common macOS executable installation directories."""
+
+    if sys.platform != "darwin":
+        return None
+
+    directories = (
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/opt/local/bin",
+    )
+
+    for directory in directories:
+        candidate = Path(directory) / name
+
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+
+    return None
+
+
 # Cache the Ghostscript executable path to avoid repeated searches.
 @lru_cache(maxsize=1)
 def find_ghostscript():
     """Locate the Ghostscript executable."""
+
+    configured = find_configured_executable("PDFTHUMBNAILER_GS")
+    if configured:
+        return configured
 
     if os.name == "nt":
         return (
@@ -47,7 +90,7 @@ def find_ghostscript():
             or shutil.which("gs")
         )
 
-    return shutil.which("gs")
+    return shutil.which("gs") or find_macos_executable("gs")
 
 
 # Cache the Poppler executable path to avoid repeated searches.
@@ -55,17 +98,14 @@ def find_ghostscript():
 def find_pdftoppm():
     """Locate Poppler's pdftoppm executable."""
 
-    configured = os.environ.get("PDFTHUMBNAILER_PDFTOPPM")
-
+    configured = find_configured_executable("PDFTHUMBNAILER_PDFTOPPM")
     if configured:
-        if os.path.isfile(configured):
-            return configured
-        LOG.warning(
-            "Configured Poppler executable not found: %s",
-            configured,
-        )
+        return configured
 
-    executable = shutil.which("pdftoppm")
+    executable = (
+        shutil.which("pdftoppm")
+        or find_macos_executable("pdftoppm")
+    )
     if executable:
         return executable
 
