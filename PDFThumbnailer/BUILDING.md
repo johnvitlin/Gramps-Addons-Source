@@ -137,7 +137,7 @@ Use isolated Gramps environments wherever possible to avoid interfering with exi
 
 ### 2.2 Automated unit tests
 
-The `tests` directory contains three unit test modules:
+The `tests` directory contains the following unit test modules:
 
 | Test module | Purpose |
 |---|---|
@@ -146,6 +146,18 @@ The `tests` directory contains three unit test modules:
 | `test_pdfthumbnailer.py` | Thumbnail generation, renderer fallback, temporary files and error handling |
 
 The tests use Python's standard `unittest` framework and mock external dependencies where appropriate.
+
+The `tests` directory also contains standalone integration
+test scripts:
+
+- `check_pdf_rendering.py` — verifies thumbnail generation
+  using actual Ghostscript and Poppler installations.
+- `check_cross_filesystem.py` — verifies thumbnail generation
+  across different filesystems and reproduces the original
+  cross-filesystem replacement error.
+
+These scripts are run independently of the unit test suite,
+as described in Sections 2.3 and 2.10 respectively.
 
 The tests require access to the Gramps Python modules and a Python environment with PyGObject (`gi`) installed.
 
