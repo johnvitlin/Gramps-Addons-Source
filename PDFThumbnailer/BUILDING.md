@@ -89,7 +89,8 @@ The relevant files are:
 
 The README in this repository is a published copy of the master README.
 
-The addon listings also contain entries for Dynamic Web Extended. These entries must be preserved when updating PDF Thumbnailer.
+When updating the addon listings, preserve any existing
+entries for other addons.
 
 ### 1.4 Installed addon directories
 
@@ -844,7 +845,9 @@ Check the PDF Thumbnailer entries for:
 
 The unique addon identifier is `pdfthumbnailer`.
 
-The generated listings may contain entries for other addons, including Dynamic Web Extended. These listings must not be copied directly into the distribution repository.
+The generated listings may contain entries for other addons.
+These listings must not be copied directly into the
+distribution repository.
 
 The documentation URL is set when preparing the distribution listing, as described in Section 7.
 
@@ -956,7 +959,7 @@ Confirm that:
 - The archive filenames are correct.
 - Both documentation URLs are correct.
 - Other addon entries remain unchanged.
-- Dynamic Web Extended has not been inadvertently included.
+- No unrelated addon entries have been inadvertently included.
 - Both addon archives and the published README are present.
 
 Do not publish the distribution files until installation testing has been completed.
@@ -1245,7 +1248,8 @@ testing of release 0.1.2 will be sought through user feedback.
 - [ ] Commit the Gramps 6.0 packaging changes locally.
 - [ ] Verify both archives and listings.
 - [ ] Confirm that development-only files and test scripts are excluded from both archives.
-- [ ] Confirm that the DWE listing entries are unchanged.
+- [ ] Confirm that any existing listing entries for other
+  addons are unchanged.
 - [ ] Copy the archives, update the listings and copy the addon README into the distribution repository.
 - [ ] Update the distribution repository root README if necessary.
 - [ ] Test installation through the local addon projects.
