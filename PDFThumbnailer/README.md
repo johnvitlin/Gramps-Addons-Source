@@ -473,7 +473,7 @@ tests cover:
 - Temporary directory placement and cleanup.
 - Preservation of existing thumbnails when rendering fails.
 
-All 57 unit tests and four standalone rendering integration
+All 60 unit tests and four standalone rendering integration
 tests passed during development of the compatibility improvements.
 
 Feedback from Linux and macOS users is particularly welcome.

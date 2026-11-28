@@ -164,7 +164,7 @@ Warnings about unavailable translations or PyICU may appear when using the local
 
 The unit tests do not require actual Ghostscript or Poppler installations.
 
-During development of the cross-platform compatibility improvements, all 57 unit tests passed.
+During development of the cross-platform compatibility improvements, all 60 unit tests passed.
 
 Platform-specific discovery tests simulate Windows, Linux and macOS conditions. They do not replace testing on the actual operating systems.
 
@@ -947,6 +947,9 @@ The following improvements were implemented:
   macOS Homebrew and MacPorts installation directories.
 - Automatic discovery of Ghostscript in standard Windows
   installation directories.
+- Numerical version ordering when searching multiple
+  Windows Ghostscript installations, with fallback to
+  older installations if necessary. 
 - Support for environment variables specifying the Ghostscript
   and Poppler executable paths.
 - Support for an optional, version-specific
@@ -964,7 +967,7 @@ The following improvements were implemented:
 
 The following tests were completed successfully:
 
-- 57 automated unit tests.
+- 60 automated unit tests.
 - Four standalone rendering integration tests covering
   both renderers and both thumbnail sizes.
 - Runtime testing in isolated Gramps 5.2.3 and 6.0.8
