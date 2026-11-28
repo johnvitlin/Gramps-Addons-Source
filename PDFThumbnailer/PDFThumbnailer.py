@@ -21,6 +21,7 @@
 PDF thumbnail generation using Ghostscript or Poppler.
 """
 
+import configparser
 import logging
 import os
 import shutil
@@ -30,24 +31,78 @@ import tempfile
 from functools import lru_cache
 from pathlib import Path
 
-from gramps.gen.const import THUMBSCALE, THUMBSCALE_LARGE, SIZE_LARGE
+from gramps.gen.const import (
+    THUMBSCALE,
+    THUMBSCALE_LARGE,
+    SIZE_LARGE,
+    VERSION_DIR,
+)
 from gramps.gen.plug import Thumbnailer
 
 LOG = logging.getLogger(".thumbnail")
 
 
-def find_configured_executable(variable):
-    """Locate an executable specified by an environment variable."""
+@lru_cache(maxsize=1)
+def load_renderer_config():
+    """Read optional version-specific renderer configuration."""
 
+    config_file = Path(VERSION_DIR) / "pdfthumbnailer.ini"
+    config = configparser.ConfigParser(interpolation=None)
+
+    try:
+        with config_file.open("r", encoding="utf-8-sig") as stream:
+            config.read_file(stream)
+
+    except FileNotFoundError:
+        # Configuration is optional.
+        return configparser.ConfigParser(interpolation=None)
+
+    except (OSError, configparser.Error, UnicodeError) as err:
+        LOG.warning(
+            "Cannot read PDF Thumbnailer configuration %s: %s",
+            config_file, err,
+        )
+        return configparser.ConfigParser(interpolation=None)
+
+    LOG.debug(
+        "PDF Thumbnailer configuration loaded: %s",
+        config_file,
+    )
+
+    return config
+
+
+def find_configured_executable(variable, key):
+    """Locate an executable specified by environment or configuration."""
+
+    # Environment-variable override takes precedence.
     configured = os.environ.get(variable)
 
     if configured:
-        if os.path.isfile(configured) and os.access(configured, os.X_OK):
-            return configured
+        path = os.path.expanduser(configured)
+
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
 
         LOG.warning(
             "Configured executable in %s not found or not executable: %s",
             variable, configured,
+        )
+
+    # Try the optional version-specific INI configuration.
+    config = load_renderer_config()
+    configured = config.get("paths", key, fallback="").strip()
+
+    if configured:
+        path = os.path.expanduser(configured)
+
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+
+        LOG.warning(
+            "Configured executable in pdfthumbnailer.ini "
+            "(paths.%s) not found or not executable: %s",
+            key, configured,
         )
 
     return None
@@ -79,7 +134,9 @@ def find_macos_executable(name):
 def find_ghostscript():
     """Locate the Ghostscript executable."""
 
-    executable = find_configured_executable("PDFTHUMBNAILER_GS")
+    executable = find_configured_executable(
+        "PDFTHUMBNAILER_GS", "gs"
+    )
 
     if not executable:
         if os.name == "nt":
@@ -110,7 +167,9 @@ def find_ghostscript():
 def find_pdftoppm():
     """Locate Poppler's pdftoppm executable."""
 
-    configured = find_configured_executable("PDFTHUMBNAILER_PDFTOPPM")
+    configured = find_configured_executable(
+        "PDFTHUMBNAILER_PDFTOPPM", "pdftoppm"
+    )
     if configured:
         LOG.debug("Poppler executable found: %s", configured)
         return configured
