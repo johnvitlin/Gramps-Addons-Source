@@ -79,18 +79,30 @@ def find_macos_executable(name):
 def find_ghostscript():
     """Locate the Ghostscript executable."""
 
-    configured = find_configured_executable("PDFTHUMBNAILER_GS")
-    if configured:
-        return configured
+    executable = find_configured_executable("PDFTHUMBNAILER_GS")
 
-    if os.name == "nt":
-        return (
-            shutil.which("gswin64c")
-            or shutil.which("gswin32c")
-            or shutil.which("gs")
+    if not executable:
+        if os.name == "nt":
+            executable = (
+                shutil.which("gswin64c")
+                or shutil.which("gswin32c")
+                or shutil.which("gs")
+            )
+        else:
+            executable = (
+                shutil.which("gs")
+                or find_macos_executable("gs")
+            )
+
+    if executable:
+        LOG.debug("Ghostscript executable found: %s", executable)
+    else:
+        LOG.debug(
+            "Ghostscript executable not found (PATH=%s)",
+            os.environ.get("PATH"),
         )
 
-    return shutil.which("gs") or find_macos_executable("gs")
+    return executable
 
 
 # Cache the Poppler executable path to avoid repeated searches.
@@ -100,6 +112,7 @@ def find_pdftoppm():
 
     configured = find_configured_executable("PDFTHUMBNAILER_PDFTOPPM")
     if configured:
+        LOG.debug("Poppler executable found: %s", configured)
         return configured
 
     executable = (
@@ -107,6 +120,7 @@ def find_pdftoppm():
         or find_macos_executable("pdftoppm")
     )
     if executable:
+        LOG.debug("Poppler executable found: %s", executable)
         return executable
 
     # Search common Windows Poppler installation directories.
@@ -144,7 +158,13 @@ def find_pdftoppm():
 
             for candidate in candidates:
                 if candidate.is_file():
+                    LOG.debug("Poppler executable found: %s", candidate)
                     return str(candidate)
+
+    LOG.debug(
+        "Poppler executable not found (PATH=%s)",
+        os.environ.get("PATH"),
+    )
 
     return None
 
