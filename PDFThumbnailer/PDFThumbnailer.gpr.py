@@ -17,15 +17,11 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 #
 
-from gramps.gen.const import GRAMPS_LOCALE as glocale
-
-_ = glocale.translation.gettext
-
 register(  # pyright: ignore[reportUndefinedVariable]
     THUMBNAILER,  # pyright: ignore[reportUndefinedVariable]
     id="pdfthumbnailer",
-    name=_("PDF Thumbnailer"),
-    description=_("Generate PDF thumbnails using Ghostscript or Poppler"),
+    name=_("PDF Thumbnailer"),  # pyright: ignore[reportUndefinedVariable]
+    description=_("Generate PDF thumbnails using Ghostscript or Poppler"),  # pyright: ignore[reportUndefinedVariable]
     version="0.1.1",
     gramps_target_version="5.2",
     status=STABLE,  # pyright: ignore[reportUndefinedVariable]
