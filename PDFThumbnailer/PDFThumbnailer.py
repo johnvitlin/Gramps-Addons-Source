@@ -129,6 +129,20 @@ def find_macos_executable(name):
     return None
 
 
+def ghostscript_version_key(directory):
+    """Return a numerical sorting key for a Ghostscript directory."""
+    name = directory.name.lower()
+
+    if name.startswith("gs"):
+        parts = name[2:].split(".")
+
+        if all(part.isascii() and part.isdecimal() for part in parts):
+            return (1, tuple(int(part) for part in parts), name)
+
+    # Non-standard directory names are searched last.
+    return (0, (), name)
+
+
 def find_windows_ghostscript():
     """Find Ghostscript in standard Windows installation directories."""
     if os.name != "nt":
@@ -158,7 +172,11 @@ def find_windows_ghostscript():
             )
             continue
 
-        for version_dir in sorted(version_dirs, reverse=True):
+        for version_dir in sorted(
+            version_dirs,
+            key=ghostscript_version_key,
+            reverse=True,
+        ):
             for name in ("gswin64c.exe", "gswin32c.exe"):
                 candidate = version_dir / "bin" / name
                 if candidate.is_file() and os.access(candidate, os.X_OK):

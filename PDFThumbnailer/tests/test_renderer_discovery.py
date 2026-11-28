@@ -121,6 +121,103 @@ class TestRendererDiscovery(unittest.TestCase):
 
         self.assertEqual(result, str(expected))
 
+    def test_windows_ghostscript_numerical_version_order(self):
+        root = Path("C:/Program Files/gs")
+        version_dirs = [
+            root / "gs9.56.1",
+            root / "gs10.03.1",
+            root / "gs10.07.0",
+        ]
+        expected = version_dirs[2] / "bin/gswin64c.exe"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.dict(
+                os.environ,
+                {"ProgramFiles": "C:/Program Files"},
+                clear=True,
+            ):
+                with patch.object(
+                    Path, "is_dir",
+                    lambda path: path == root or path in version_dirs,
+                ):
+                    with patch.object(
+                        Path, "iterdir",
+                        return_value=iter(version_dirs),
+                    ):
+                        with patch.object(
+                            Path, "is_file",
+                            lambda path: path.name == "gswin64c.exe",
+                        ):
+                            with patch.object(
+                                pdf.os, "access", return_value=True
+                            ):
+                                result = pdf.find_windows_ghostscript()
+
+        self.assertEqual(result, str(expected))
+
+    def test_windows_ghostscript_older_version_fallback(self):
+        root = Path("C:/Program Files/gs")
+        version_dirs = [
+            root / "gs9.56.1",
+            root / "gs10.03.1",
+            root / "gs10.07.0",
+        ]
+        expected = version_dirs[1] / "bin/gswin64c.exe"
+
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.dict(
+                os.environ,
+                {"ProgramFiles": "C:/Program Files"},
+                clear=True,
+            ):
+                with patch.object(
+                    Path, "is_dir",
+                    lambda path: path == root or path in version_dirs,
+                ):
+                    with patch.object(
+                        Path, "iterdir",
+                        return_value=iter(version_dirs),
+                    ):
+                        with patch.object(
+                            Path, "is_file",
+                            lambda path: path in (
+                                expected,
+                                version_dirs[0] / "bin/gswin64c.exe",
+                            ),
+                        ):
+                            with patch.object(
+                                pdf.os, "access", return_value=True
+                            ):
+                                result = pdf.find_windows_ghostscript()
+
+        self.assertEqual(result, str(expected))
+
+    def test_ghostscript_version_key_nonstandard_names(self):
+        directories = [
+            Path("z-custom"),
+            Path("gs9.56.1"),
+            Path("gs10.07.0"),
+            Path("gs10.03.1"),
+            Path("gs-custom"),
+        ]
+
+        result = sorted(
+            directories,
+            key=pdf.ghostscript_version_key,
+            reverse=True,
+        )
+
+        self.assertEqual(
+            [directory.name for directory in result],
+            [
+                "gs10.07.0",
+                "gs10.03.1",
+                "gs9.56.1",
+                "z-custom",
+                "gs-custom",
+            ],
+        )
+
     def test_windows_ghostscript_x86_directory(self):
         root = Path("C:/Program Files (x86)/gs")
         version_dir = root / "gs10.07.0"
