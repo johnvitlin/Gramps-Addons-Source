@@ -22,7 +22,7 @@ register(  # pyright: ignore[reportUndefinedVariable]
     id="pdfthumbnailer",
     name=_("PDF Thumbnailer"),  # pyright: ignore[reportUndefinedVariable]
     description=_("Generate PDF thumbnails using Ghostscript or Poppler"),  # pyright: ignore[reportUndefinedVariable]
-    version="0.1.1",
+    version="0.1.2",
     gramps_target_version="5.2",
     status=STABLE,  # pyright: ignore[reportUndefinedVariable]
     order=START,  # pyright: ignore[reportUndefinedVariable]

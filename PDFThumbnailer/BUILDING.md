@@ -1133,7 +1133,7 @@ The unified source for release 0.1.1 has been successfully tested under both Gra
 
 Additional testing included simulated renderer failures, unavailable dependencies, Pillow image size limit exception handling and thumbnail generation from large PDF documents.
 
-### Cross-platform compatibility improvements following release 0.1.1
+### Cross-platform compatibility improvements in release 0.1.2
 
 Feedback from Linux and macOS users identified several
 opportunities to improve renderer discovery and thumbnail
@@ -1193,9 +1193,13 @@ Release 0.1.1 was also reported to work successfully on
 Fedora Linux with Gramps 6.0.8.
 
 The revised compatibility implementation has been tested
-under Ubuntu Linux running in WSL. Native Linux desktop
-and macOS testing of the revised implementation remain
-outstanding.
+under Ubuntu Linux running in WSL, including successful
+reproduction and resolution of the reported cross-filesystem
+problem.
+
+Gramps graphical runtime testing under WSL has been deferred
+to future development. Native Linux desktop and macOS
+testing of release 0.1.2 will be sought through user feedback.
 
 ### Outstanding items
 
@@ -1206,10 +1210,12 @@ outstanding.
 - Obtain native Linux and macOS testing feedback for the
   revised compatibility implementation.
 - Verify that the automated unit tests can run on macOS.
-- Investigate Gramps graphical runtime testing under WSL.
+- Consider Gramps graphical runtime testing under WSL
+  in future development.
 - Consider extending the standalone rendering integration
-  tests to support page sizes and orientations other than
-  A4 portrait.
+  tests to verify aspect ratio preservation for landscape
+  PDFs and other page sizes, in addition to the current
+  A4 portrait test.
 - Consider adding `help_url` to the registration file so
   that the standard Gramps listing generator includes the
   documentation URL. This is not essential because the

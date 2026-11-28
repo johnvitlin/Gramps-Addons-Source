@@ -23,6 +23,31 @@ PDF Thumbnailer uses Ghostscript as its preferred PDF renderer, with Poppler ava
 - Generates temporary rendering files on the same filesystem as the destination thumbnail.
 - Supports Gramps 5.2 and 6.0.
 
+## What's new in version 0.1.2
+
+This release focuses on cross-platform compatibility,
+following feedback from Linux and macOS users.
+
+- Fixed thumbnail generation when the temporary directory
+  and destination thumbnail are on different filesystems.
+- Improved automatic discovery of Ghostscript and Poppler
+  on macOS, including Homebrew and MacPorts installations.
+- Added automatic discovery of Ghostscript in standard
+  Windows installation directories.
+- Added numerical version ordering when searching multiple
+  Windows Ghostscript installations.
+- Added an optional, version-specific configuration file
+  (`pdfthumbnailer.ini`) for specifying renderer executable
+  paths.
+- Improved support for renderer environment variables
+  and diagnostic logging.
+- Improved compatibility with Gramps addon registration
+  and translation handling.
+
+This release also introduces automated unit tests,
+standalone rendering integration tests and a
+cross-filesystem regression test in the source repository.
+
 ## Requirements
 
 - Gramps 5.2 or 6.0.
