@@ -206,7 +206,11 @@ class PDFThumbnailer(Thumbnailer):
                 continue
 
             try:
-                with tempfile.TemporaryDirectory() as temp_dir:
+                # Create temporary output on the destination filesystem
+                # so os.replace() can perform an atomic replacement.
+                dest_dir = os.path.dirname(os.path.abspath(dest_file))
+
+                with tempfile.TemporaryDirectory(dir=dest_dir) as temp_dir:
                     output_prefix = os.path.join(temp_dir, "pdf-thumb")
                     output_png = output_prefix + ".png"
 
