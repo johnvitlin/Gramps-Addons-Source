@@ -1,0 +1,208 @@
+"""Tests for PDF Thumbnailer executable discovery."""
+
+import os
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import PDFThumbnailer as pdf
+
+
+class TestRendererDiscovery(unittest.TestCase):
+    """Test platform-specific renderer discovery."""
+
+    def setUp(self):
+        self.clear_caches()
+        self.addCleanup(self.clear_caches)
+
+        # Prevent real configuration from affecting discovery.
+        patcher = patch.object(
+            pdf, "find_configured_executable", return_value=None
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def clear_caches():
+        """Prevent cached results from affecting other tests."""
+        pdf.load_renderer_config.cache_clear()
+        pdf.find_ghostscript.cache_clear()
+        pdf.find_pdftoppm.cache_clear()
+
+    def test_ghostscript_configured_path(self):
+        with patch.object(
+            pdf, "find_configured_executable",
+            return_value="/custom/bin/gs",
+        ):
+            with patch.object(pdf.shutil, "which") as which:
+                result = pdf.find_ghostscript()
+
+        self.assertEqual(result, "/custom/bin/gs")
+        which.assert_not_called()
+
+    def test_poppler_configured_path(self):
+        with patch.object(
+            pdf, "find_configured_executable",
+            return_value="/custom/bin/pdftoppm",
+        ):
+            with patch.object(pdf.shutil, "which") as which:
+                result = pdf.find_pdftoppm()
+
+        self.assertEqual(result, "/custom/bin/pdftoppm")
+        which.assert_not_called()
+
+    def test_windows_ghostscript_64bit(self):
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.object(
+                pdf.shutil, "which",
+                return_value="C:/gs/bin/gswin64c.exe",
+            ) as which:
+                result = pdf.find_ghostscript()
+
+        self.assertEqual(result, "C:/gs/bin/gswin64c.exe")
+        which.assert_called_once_with("gswin64c")
+
+    def test_windows_ghostscript_32bit(self):
+        with patch.object(pdf.os, "name", "nt"):
+            with patch.object(
+                pdf.shutil, "which",
+                side_effect=[None, "C:/gs/bin/gswin32c.exe"],
+            ):
+                result = pdf.find_ghostscript()
+
+        self.assertEqual(result, "C:/gs/bin/gswin32c.exe")
+
+    def test_linux_ghostscript_on_path(self):
+        with patch.object(pdf.os, "name", "posix"):
+            with patch.object(pdf.sys, "platform", "linux"):
+                with patch.object(
+                    pdf.shutil, "which",
+                    return_value="/usr/bin/gs",
+                ):
+                    result = pdf.find_ghostscript()
+
+        self.assertEqual(result, "/usr/bin/gs")
+
+    def test_linux_ghostscript_missing(self):
+        with patch.object(pdf.os, "name", "posix"):
+            with patch.object(pdf.sys, "platform", "linux"):
+                with patch.object(
+                    pdf.shutil, "which", return_value=None
+                ):
+                    result = pdf.find_ghostscript()
+
+        self.assertIsNone(result)
+
+    def test_linux_poppler_on_path(self):
+        with patch.object(pdf.os, "name", "posix"):
+            with patch.object(pdf.sys, "platform", "linux"):
+                with patch.object(
+                    pdf.shutil, "which",
+                    return_value="/usr/bin/pdftoppm",
+                ):
+                    result = pdf.find_pdftoppm()
+
+        self.assertEqual(result, "/usr/bin/pdftoppm")
+
+    def test_linux_poppler_missing(self):
+        with patch.object(pdf.os, "name", "posix"):
+            with patch.object(pdf.sys, "platform", "linux"):
+                with patch.object(
+                    pdf.shutil, "which", return_value=None
+                ):
+                    result = pdf.find_pdftoppm()
+
+        self.assertIsNone(result)
+
+    def test_macos_ghostscript_fallback(self):
+        with patch.object(pdf.os, "name", "posix"):
+            with patch.object(pdf.sys, "platform", "darwin"):
+                with patch.object(
+                    pdf.shutil, "which", return_value=None
+                ):
+                    with patch.object(
+                        pdf, "find_macos_executable",
+                        return_value="/opt/homebrew/bin/gs",
+                    ) as find_macos:
+                        result = pdf.find_ghostscript()
+
+        self.assertEqual(result, "/opt/homebrew/bin/gs")
+        find_macos.assert_called_once_with("gs")
+
+    def test_macos_poppler_fallback(self):
+        with patch.object(pdf.sys, "platform", "darwin"):
+            with patch.object(
+                pdf.shutil, "which", return_value=None
+            ):
+                with patch.object(
+                    pdf, "find_macos_executable",
+                    return_value="/opt/homebrew/bin/pdftoppm",
+                ) as find_macos:
+                    result = pdf.find_pdftoppm()
+
+        self.assertEqual(result, "/opt/homebrew/bin/pdftoppm")
+        find_macos.assert_called_once_with("pdftoppm")
+
+    def test_macos_directory_discovery(self):
+        for directory in (
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/opt/local/bin",
+        ):
+            with self.subTest(directory=directory):
+                expected = Path(directory) / "gs"
+
+                with patch.object(pdf.sys, "platform", "darwin"):
+                    with patch.object(
+                        Path, "is_file",
+                        lambda path: path == expected,
+                    ):
+                        with patch.object(
+                            pdf.os, "access", return_value=True
+                        ):
+                            result = pdf.find_macos_executable("gs")
+
+                self.assertEqual(result, str(expected))
+
+    def test_macos_non_executable_file(self):
+        with patch.object(pdf.sys, "platform", "darwin"):
+            with patch.object(Path, "is_file", return_value=True):
+                with patch.object(
+                    pdf.os, "access", return_value=False
+                ):
+                    result = pdf.find_macos_executable("gs")
+
+        self.assertIsNone(result)
+
+    def test_macos_search_disabled_on_linux(self):
+        with patch.object(pdf.sys, "platform", "linux"):
+            with patch.object(Path, "is_file") as is_file:
+                result = pdf.find_macos_executable("gs")
+
+        self.assertIsNone(result)
+        is_file.assert_not_called()
+
+    def test_ghostscript_discovery_is_cached(self):
+        with patch.object(
+            pdf.shutil, "which", return_value="/example/bin/gs"
+        ) as which:
+            first = pdf.find_ghostscript()
+            second = pdf.find_ghostscript()
+
+        self.assertEqual(first, second)
+        self.assertEqual(which.call_count, 1)
+
+    def test_poppler_discovery_is_cached(self):
+        with patch.object(
+            pdf.shutil, "which",
+            return_value="/example/bin/pdftoppm",
+        ) as which:
+            first = pdf.find_pdftoppm()
+            second = pdf.find_pdftoppm()
+
+        self.assertEqual(first, second)
+        self.assertEqual(which.call_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
