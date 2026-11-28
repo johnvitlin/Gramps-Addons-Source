@@ -22,6 +22,7 @@
 import os
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import PDFThumbnailer as pdf
@@ -33,6 +34,16 @@ class TestRendererDiscovery(unittest.TestCase):
     def setUp(self):
         self.clear_caches()
         self.addCleanup(self.clear_caches)
+
+        # Isolate platform simulation from Python's shared modules.
+        # Changing os.name must not affect pathlib's native path handling.
+        for module_name in ("os", "sys"):
+            module = getattr(pdf, module_name)
+            isolated = SimpleNamespace(**vars(module))
+
+            patcher = patch.object(pdf, module_name, isolated)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
         # Prevent real configuration from affecting discovery.
         patcher = patch.object(
