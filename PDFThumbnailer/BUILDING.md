@@ -32,6 +32,17 @@ This directory contains:
 | `license-gpl-2.0.txt` | Software licence |
 | `BUILDING.md` | Development and build instructions |
 | `MANIFEST` | Master packaging manifest |
+| `tests/test_pdfthumbnailer.py` | Thumbnail generation and renderer fallback unit tests |
+| `tests/test_renderer_config.py` | Renderer configuration unit tests |
+| `tests/test_renderer_discovery.py` | Executable discovery unit tests |
+| `tests/check_pdf_rendering.py` | Standalone rendering integration tests |
+
+The test scripts are maintained in the master development
+repository and are not included in the distributed addon
+archives.
+
+All Python test scripts include the same copyright and GPL
+licence header as the main addon source.
 
 The repository-level `README.md` describes the available addons. The repository-level `.gitignore` contains Git exclusion rules applicable to all addons.
 
@@ -92,35 +103,366 @@ The installed addon directories are:
 
 `~/AppData/Roaming/gramps/gramps60/plugins/PDFThumbnailer/`
 
-These directories are used for running and testing the addon.
+These directories are used for normal operation of the addon.
+
+For development and release testing, separate isolated Gramps
+environments are recommended. See Section 2 for instructions.
 
 They are not development repositories and may be overwritten by the Gramps Addon Manager.
 
 ## 2. Development and testing
 
-Make all source code changes in the master development repository:
+### 2.1 Development workflow
+
+Make all source code changes in the master development repository or a dedicated development branch or clone.
+
+The normal master development directory is:
 
 ```bash
 cd ~/Gramps-Addons-Source/PDFThumbnailer
 ```
 
-To test changes, close the relevant version of Gramps and copy the updated source files into its PDFThumbnailer plugins directory.
+Use the appropriate development directory when working in a separate clone.
 
-When testing with Gramps 6.0, ensure that the copied registration file specifies:
+Development testing should include:
 
-```python
-gramps_target_version="6.0",
+- Automated unit tests.
+- Standalone rendering integration tests.
+- Runtime testing within Gramps 5.2 and Gramps 6.0.
+- Independent testing of Ghostscript and Poppler.
+- Installation testing through the Gramps Addon Manager before publication.
+
+Use isolated Gramps environments wherever possible to avoid interfering with existing family trees, installed addons, configuration settings and thumbnail caches.
+
+### 2.2 Automated unit tests
+
+The `tests` directory contains three unit test modules:
+
+| Test module | Purpose |
+|---|---|
+| `test_renderer_config.py` | Configuration files, environment variables and configuration precedence |
+| `test_renderer_discovery.py` | Executable discovery and platform-specific search locations |
+| `test_pdfthumbnailer.py` | Thumbnail generation, renderer fallback, temporary files and error handling |
+
+The tests use Python's standard `unittest` framework and mock external dependencies where appropriate.
+
+The tests require access to the Gramps Python modules and a Python environment with PyGObject (`gi`) installed.
+
+On the Windows development system, use the MSYS2 MinGW64 Python environment and the local Gramps source repository.
+
+From the PDFThumbnailer development directory, run:
+
+```bash
+PYTHONPATH="/c/Users/john2/GrampsAddonBuild/gramps" \
+    /c/msys64/mingw64/bin/python.exe \
+    -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-The master registration file should retain the Gramps 5.2 target.
+The local Gramps source repository used during compatibility development was on the `maintenance/gramps52` branch.
 
-Restart Gramps after copying the files.
+Warnings about unavailable translations or PyICU may appear when using the local Gramps source repository. These warnings did not prevent the PDF Thumbnailer tests from running successfully.
+
+The unit tests do not require actual Ghostscript or Poppler installations.
+
+During development of the cross-platform compatibility improvements, all 57 unit tests passed.
+
+Platform-specific discovery tests simulate Windows, Linux and macOS conditions. They do not replace testing on the actual operating systems.
+
+### 2.3 Standalone rendering integration tests
+
+The script:
+
+`tests/check_pdf_rendering.py`
+
+tests actual PDF rendering independently of the Gramps graphical application.
+
+Unlike the unit tests, these tests require working installations of both Ghostscript and Poppler, together with Pillow in the Python environment used to run the tests.
+
+If Pillow is not installed in the MSYS2 MinGW64 Python environment, install it using:
+
+```bash
+pacman -S mingw-w64-x86_64-python-pillow
+```
+
+Run the integration tests from the PDFThumbnailer development directory:
+
+```bash
+PYTHONPATH="/c/Users/john2/GrampsAddonBuild/gramps" \
+    /c/msys64/mingw64/bin/python.exe \
+    tests/check_pdf_rendering.py \
+    "C:/path/to/sample.pdf"
+```
+
+Replace the example PDF path with the actual path to a suitable test document.
+
+The current integration test expects an A4 portrait PDF because it checks the aspect ratio against A4 page dimensions.
+
+A multi-page PDF containing text and graphics is suitable for testing.
+
+The script independently tests:
+
+- Ghostscript — normal thumbnail.
+- Ghostscript — large thumbnail.
+- Poppler — normal thumbnail.
+- Poppler — large thumbnail.
+
+The tests check successful thumbnail generation, PNG image format, expected thumbnail dimensions, preservation of the page aspect ratio and cleanup of temporary rendering directories.
+
+The generated thumbnail images are retained in a temporary test directory whose location is displayed by the script.
+
+Inspect the images visually to confirm that the first page has been rendered correctly. Remove the temporary test directory when the images are no longer required.
+
+All four standalone rendering integration tests passed during development of the compatibility improvements.
+
+### 2.4 Isolated Gramps runtime testing environments
+
+Separate Gramps testing environments can be created without modifying the normal Gramps installation or its user data.
+
+The following procedure has been tested on Windows 10 with Gramps AIO64 5.2.3 and 6.0.8.
+
+Create the test directories:
+
+```bash
+mkdir -p ~/Gramps-PDF-Test/5.2
+mkdir -p ~/Gramps-PDF-Test/6.0/cache
+```
+
+Close any running Gramps sessions before starting an isolated test session.
+
+#### Gramps 5.2
+
+Launch Gramps using:
+
+```bash
+GRAMPSHOME="C:/Users/john2/Gramps-PDF-Test/5.2" \
+    "/c/Program Files/GrampsAIO64-5.2.3/gramps.exe"
+```
+
+The isolated directories include:
+
+| Component | Directory relative to `Gramps-PDF-Test/5.2` |
+|---|---|
+| Configuration | `gramps/gramps52` |
+| Plugins | `gramps/gramps52/plugins` |
+| Family tree databases | `gramps/grampsdb` |
+| Normal thumbnails | `gramps/thumb/normal` |
+| Large thumbnails | `gramps/thumb/large` |
+
+#### Gramps 6.0
+
+Gramps 6.0 uses GLib to determine its cache directory.
+
+Setting `GRAMPSHOME` alone does not isolate the thumbnail cache.
+
+Use both `GRAMPSHOME` and `XDG_CACHE_HOME`:
+
+```bash
+GRAMPSHOME="C:/Users/john2/Gramps-PDF-Test/6.0" \
+XDG_CACHE_HOME="C:/Users/john2/Gramps-PDF-Test/6.0/cache" \
+    "/c/Program Files/GrampsAIO64-6.0.8/gramps.exe"
+```
+
+The isolated directories include:
+
+| Component | Directory relative to `Gramps-PDF-Test/6.0` |
+|---|---|
+| Configuration | `gramps/gramps60` |
+| Plugins | `gramps/gramps60/plugins` |
+| Family tree databases | `gramps/grampsdb` |
+| Normal thumbnails | `cache/gramps/thumb/normal` |
+| Large thumbnails | `cache/gramps/thumb/large` |
+
+On the tested Windows system, overriding `LOCALAPPDATA` did not change the cache directory returned by GLib, whereas `XDG_CACHE_HOME` worked correctly.
+
+The environment variables specified in these commands apply only to the launched process and its child processes. No permanent changes to Windows environment variables are required.
+
+When starting either isolated environment for the first time, confirm that Gramps opens with a fresh configuration and no existing family trees.
+
+Verify that the expected isolated directories have been created before proceeding.
+
+### 2.5 Installing development files into the isolated environments
+
+Close the relevant Gramps session before copying the development files.
+
+Run the following commands from the PDFThumbnailer development directory.
+
+**Gramps 5.2**
+
+```bash
+TEST_PLUGIN="$HOME/Gramps-PDF-Test/5.2/gramps/gramps52/plugins/PDFThumbnailer"
+
+mkdir -p "$TEST_PLUGIN"
+
+cp PDFThumbnailer.py PDFThumbnailer.gpr.py "$TEST_PLUGIN/"
+```
+
+**Gramps 6.0**
+
+```bash
+TEST_PLUGIN="$HOME/Gramps-PDF-Test/6.0/gramps/gramps60/plugins/PDFThumbnailer"
+
+mkdir -p "$TEST_PLUGIN"
+
+cp PDFThumbnailer.py PDFThumbnailer.gpr.py "$TEST_PLUGIN/"
+```
+
+Change the target version in the isolated Gramps 6.0 registration file:
+
+```bash
+sed -i 's/gramps_target_version="5.2"/gramps_target_version="6.0"/' \
+    "$TEST_PLUGIN/PDFThumbnailer.gpr.py"
+```
+
+Verify the target version:
+
+```bash
+grep gramps_target_version "$TEST_PLUGIN/PDFThumbnailer.gpr.py"
+```
+
+The master registration file must retain the Gramps 5.2 target.
 
 PDF Thumbnailer is registered as a startup addon and is activated when Gramps starts.
 
-Test using a PDF media object for which Gramps has not previously generated a thumbnail. An existing cached thumbnail may prevent the modified addon from being exercised.
+Restart the appropriate isolated Gramps session after copying or modifying the addon files.
 
-Test both Gramps versions before preparing a release.
+### 2.6 Runtime testing and diagnostic logging
+
+Launch the isolated Gramps environment with diagnostic logging enabled.
+
+**Gramps 5.2**
+
+```bash
+GRAMPSHOME="C:/Users/john2/Gramps-PDF-Test/5.2" \
+    "/c/Program Files/GrampsAIO64-5.2.3/gramps.exe" \
+    --debug=.thumbnail \
+    > ~/Gramps-PDF-Test/5.2/debug-ghostscript.log 2>&1
+```
+
+**Gramps 6.0**
+
+```bash
+GRAMPSHOME="C:/Users/john2/Gramps-PDF-Test/6.0" \
+XDG_CACHE_HOME="C:/Users/john2/Gramps-PDF-Test/6.0/cache" \
+    "/c/Program Files/GrampsAIO64-6.0.8/gramps.exe" \
+    --debug=.thumbnail \
+    > ~/Gramps-PDF-Test/6.0/debug-ghostscript.log 2>&1
+```
+
+The leading dot in `.thumbnail` is required for the logger used by PDF Thumbnailer.
+
+For each Gramps version:
+
+1. Confirm that PDF Thumbnailer appears in the Plugin Manager.
+2. Create or open a dedicated test family tree.
+3. Add one or more PDF media objects.
+4. Confirm that the MIME type is `application/pdf`.
+5. Confirm that the first-page thumbnail is displayed.
+6. Confirm that double-clicking the media opens the original PDF.
+7. Confirm that normal and large thumbnail files have been generated in the isolated cache.
+8. Inspect the diagnostic log to identify the renderer used.
+
+Typical diagnostic messages include:
+
+```
+Ghostscript executable found: ...
+PDF thumbnail generated using Ghostscript
+```
+
+The tested Gramps AIO64 installations automatically located their bundled Ghostscript executables:
+
+| Gramps version | Bundled executable |
+|---|---|
+| 5.2.3 | `lib/gswin32c.EXE` |
+| 6.0.8 | `lib/gswin64c.EXE` |
+
+No additional Ghostscript configuration was required.
+
+### 2.7 Testing Poppler independently
+
+Ghostscript is the preferred renderer. If Ghostscript is available and working correctly, Poppler will not normally be exercised.
+
+To test Poppler independently within Gramps, temporarily reverse the renderer order in the isolated test copy of `PDFThumbnailer.py`.
+
+Do not modify the master development source.
+
+In the `run()` method, temporarily change the renderer order to:
+
+```python
+renderers = (
+    ("Poppler", find_pdftoppm, render_poppler),
+    ("Ghostscript", find_ghostscript, render_ghostscript),
+)
+```
+
+Close Gramps before modifying the addon or removing cached thumbnails.
+
+Existing cached thumbnails must be removed or new PDF media paths used to ensure that the addon is called again.
+
+To remove generated PNG thumbnails from the dedicated test caches:
+
+**Gramps 5.2**
+
+```bash
+rm -f ~/Gramps-PDF-Test/5.2/gramps/thumb/normal/*.png
+rm -f ~/Gramps-PDF-Test/5.2/gramps/thumb/large/*.png
+```
+
+**Gramps 6.0**
+
+```bash
+rm -f ~/Gramps-PDF-Test/6.0/cache/gramps/thumb/normal/*.png
+rm -f ~/Gramps-PDF-Test/6.0/cache/gramps/thumb/large/*.png
+```
+
+These commands must only be used with the dedicated test environments, not the normal Gramps thumbnail caches.
+
+Restart Gramps using the diagnostic logging commands in Section 2.6, but change the log filename to `debug-poppler.log` to preserve the previous Ghostscript test results.
+
+Repeat the runtime tests and confirm that the diagnostic log contains messages such as:
+
+```
+Poppler executable found: ...
+PDF thumbnail generated using Poppler
+```
+
+Both Gramps versions successfully located and used the separately installed Poppler executable during compatibility testing.
+
+### 2.8 Restoring the isolated test copies
+
+After completing the independent Poppler tests, close Gramps and restore the original Python source file from the development directory.
+
+```bash
+cp PDFThumbnailer.py \
+    ~/Gramps-PDF-Test/5.2/gramps/gramps52/plugins/PDFThumbnailer/
+
+cp PDFThumbnailer.py \
+    ~/Gramps-PDF-Test/6.0/gramps/gramps60/plugins/PDFThumbnailer/
+```
+
+Verify that the restored files are identical to the development source:
+
+```bash
+diff PDFThumbnailer.py \
+    ~/Gramps-PDF-Test/5.2/gramps/gramps52/plugins/PDFThumbnailer/PDFThumbnailer.py
+
+diff PDFThumbnailer.py \
+    ~/Gramps-PDF-Test/6.0/gramps/gramps60/plugins/PDFThumbnailer/PDFThumbnailer.py
+```
+
+There should be no differences.
+
+Retain the appropriate Gramps target version in each isolated registration file.
+
+Check the development repository:
+
+```bash
+git status --short --branch
+```
+
+The temporary renderer order change must not appear in the development repository or release packages.
+
+The isolated Gramps environments may be retained for future development and release testing.
+
 
 ## 3. Version management
 
@@ -248,6 +590,14 @@ tar -tzf ../addons/gramps60/download/PDFThumbnailer.addon.tgz
 ```
 
 Each archive should contain the four required files.
+
+The `tests` directory, development instructions and other
+development-only files must not be included in the distributed
+addon archives.
+
+The explicit file list used by the archive creation procedure
+ensures that only the required runtime and documentation
+files are included.
 
 Verify the version and Gramps target in the registration file inside each archive.
 
@@ -414,6 +764,13 @@ Do not publish the distribution files until installation testing has been comple
 
 Use the local distribution repository to test installation before publishing the release.
 
+Use the isolated Gramps environments described in Section 2
+for installation and update testing wherever possible.
+
+Always launch the isolated environment using the appropriate
+environment variables, including when restarting Gramps
+after installing or updating the addon.
+
 Configure the Addon Manager with the appropriate local addon project URL.
 
 **Gramps 5.2**
@@ -548,7 +905,7 @@ It is not necessary to increment the addon version, regenerate the listings or r
 
 The updated README will be included in both addon archives when the next release is prepared.
 
-## 11. Development following release 0.1.0
+## 11. Development history
 
 The initial development repository was established after the publication of PDF Thumbnailer 0.1.0.
 
@@ -575,19 +932,87 @@ The unified source for release 0.1.1 has been successfully tested under both Gra
 
 Additional testing included simulated renderer failures, unavailable dependencies, Pillow image size limit exception handling and thumbnail generation from large PDF documents.
 
+### Cross-platform compatibility improvements following release 0.1.1
+
+Feedback from Linux and macOS users identified several
+opportunities to improve renderer discovery and thumbnail
+generation.
+
+The following improvements were implemented:
+
+- Creation of temporary rendering directories on the same
+  filesystem as the destination thumbnail, avoiding
+  cross-filesystem file replacement errors.
+- Automatic discovery of Ghostscript and Poppler in standard
+  macOS Homebrew and MacPorts installation directories.
+- Automatic discovery of Ghostscript in standard Windows
+  installation directories.
+- Support for environment variables specifying the Ghostscript
+  and Poppler executable paths.
+- Support for an optional, version-specific
+  `pdfthumbnailer.ini` configuration file.
+- Consistent executable discovery precedence.
+- Improved renderer discovery and configuration diagnostics.
+- Use of the Gramps-provided translation function in the
+  addon registration file.
+- Addition of automated unit tests and standalone rendering
+  integration tests.
+- Consistent copyright and GPL licence headers in all
+  Python test files.
+
+### Compatibility testing
+
+The following tests were completed successfully:
+
+- 57 automated unit tests.
+- Four standalone rendering integration tests covering
+  both renderers and both thumbnail sizes.
+- Runtime testing in isolated Gramps 5.2.3 and 6.0.8
+  environments on Windows 10.
+- Independent Ghostscript and Poppler rendering within
+  both Gramps versions.
+- Automatic discovery of bundled Ghostscript executables
+  and a separately installed Poppler executable.
+- Visual inspection of generated thumbnails.
+- Verification of thumbnail cache isolation.
+
+Release 0.1.1 was also reported to work successfully on
+Fedora Linux with Gramps 6.0.8.
+
+The revised compatibility implementation has not yet been
+tested on native Linux or macOS systems.
+
 ### Outstanding items
 
-- Verify that both release packages contain the unified source, copyright and GPL headers, and correct author information.
-- Consider adding `help_url` to the registration file so that the standard Gramps listing generator includes the documentation URL. This is not essential because the shared `update_listing.py` utility currently sets the URL when preparing the distribution listings.
-- Obtain testing feedback from Linux and macOS users.
-
-Linux and macOS testing has not yet been completed.
+- Verify the contents and registration information of both
+  release packages.
+- Complete Addon Manager installation and update testing
+  for both supported Gramps versions.
+- Obtain native Linux and macOS testing feedback for the
+  revised compatibility implementation.
+- Verify that the automated unit tests can run on native
+  Linux and macOS systems.
+- Consider extending the standalone rendering integration
+  tests to support page sizes and orientations other than
+  A4 portrait.
+- Consider adding `help_url` to the registration file so
+  that the standard Gramps listing generator includes the
+  documentation URL. This is not essential because the
+  shared `update_listing.py` utility currently sets the URL
+  when preparing the distribution listings.
 
 ## 12. Release checklist
 
 - [ ] Complete source code changes in the master development repository.
 - [ ] Update the master README if necessary.
-- [ ] Test with Gramps 5.2 and Gramps 6.0.
+- [ ] Update BUILDING.md if necessary.
+- [ ] Run all automated unit tests.
+- [ ] Run the standalone rendering integration tests.
+- [ ] Visually inspect the generated test thumbnails.
+- [ ] Test within isolated Gramps 5.2 and Gramps 6.0 environments.
+- [ ] Test Ghostscript and Poppler independently in both Gramps versions.
+- [ ] Restore any temporarily modified isolated test files.
+- [ ] Review available cross-platform testing feedback.
 - [ ] Update the addon version.
 - [ ] Commit the master source and documentation.
 - [ ] Prepare the Gramps 5.2 packaging files.
@@ -597,6 +1022,7 @@ Linux and macOS testing has not yet been completed.
 - [ ] Build the Gramps 6.0 archive and generate its listing.
 - [ ] Commit the Gramps 6.0 packaging changes locally.
 - [ ] Verify both archives and listings.
+- [ ] Confirm that development-only files and test scripts are excluded from both archives.
 - [ ] Confirm that the DWE listing entries are unchanged.
 - [ ] Copy the archives, update the listings and copy the addon README into the distribution repository.
 - [ ] Update the distribution repository root README if necessary.
