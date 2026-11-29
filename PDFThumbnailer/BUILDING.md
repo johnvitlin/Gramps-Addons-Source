@@ -36,6 +36,7 @@ This directory contains:
 | `tests/test_renderer_config.py` | Renderer configuration unit tests |
 | `tests/test_renderer_discovery.py` | Executable discovery unit tests |
 | `tests/check_pdf_rendering.py` | Standalone rendering integration tests |
+| `tests/check_cross_filesystem.py` | Cross-filesystem integration regression test |
 
 The test scripts are maintained in the master development
 repository and are not included in the distributed addon
@@ -698,11 +699,11 @@ Update the version number in the master registration file when preparing a new r
 
 Commit the completed source and documentation changes in the development repository before preparing the release packages.
 
-## 4. Preparing the packaging files
+## 4. Building the Gramps 5.2 package
 
-### 4.1 Gramps 5.2
+Complete all steps in this section before switching to the Gramps 6.0 packaging branch.
 
-Select the Gramps 5.2 packaging branch:
+### 4.1 Preparing the packaging files
 
 ```bash
 cd ~/GrampsAddonBuild/addons-source
@@ -711,9 +712,7 @@ git switch maintenance/gramps52
 git status --short --branch
 ```
 
-Check for unexpected changes before proceeding.
-
-Copy the master files:
+Check for unexpected changes before proceeding. Copy the master files:
 
 ```bash
 cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
@@ -723,48 +722,21 @@ cp ~/Gramps-Addons-Source/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
 cp ~/Gramps-Addons-Source/PDFThumbnailer/MANIFEST PDFThumbnailer/
 ```
 
-Confirm that the registration file specifies the intended addon version and Gramps target version.
-
-The master `MANIFEST` file identifies the README for inclusion when using the standard Gramps build mechanism. It is copied unchanged into both packaging branches. The `MANIFEST` itself is not included in the distributed addon archives.
-
-### 4.2 Gramps 6.0
-
-After completing and committing the Gramps 5.2 packaging changes, select the Gramps 6.0 packaging branch:
+Confirm the addon version and Gramps target (5.2):
 
 ```bash
-git switch maintenance/gramps60
-git status --short --branch
+grep -n 'version=' PDFThumbnailer/PDFThumbnailer.gpr.py
 ```
 
-Copy the same master files:
+The master `MANIFEST` is copied unchanged. It identifies the README for inclusion when using the standard Gramps build mechanism, but is not itself included in the distributed archive.
+
+### 4.2 Building and verifying the addon archive
+
+The standard Gramps `make.py build` command can increment the addon version number. Use Python's `tarfile` module instead to retain explicit control of the version number.
 
 ```bash
-cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
-cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
-cp ~/Gramps-Addons-Source/PDFThumbnailer/README.md PDFThumbnailer/
-cp ~/Gramps-Addons-Source/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
-cp ~/Gramps-Addons-Source/PDFThumbnailer/MANIFEST PDFThumbnailer/
+mkdir -p ../addons/gramps52/download
 ```
-
-Edit the packaging copy of `PDFThumbnailer.gpr.py` to specify:
-
-```python
-gramps_target_version="6.0",
-```
-
-Do not change the master registration file.
-
-Confirm that the addon version is identical to that used for the Gramps 5.2 package.
-
-## 5. Building the addon archives
-
-The standard Gramps `make.py build` command can increment the addon version number.
-
-To retain explicit control of the version number, the initial PDF Thumbnailer release used Python's `tarfile` module to create the addon archives.
-
-### 5.1 Gramps 5.2 archive
-
-With the Gramps 5.2 packaging branch selected, run the following from the addons-source repository:
 
 ```bash
 python - <<'PY'
@@ -787,83 +759,193 @@ print("Created:", archive)
 PY
 ```
 
-Verify the archive contents:
+Verify the archive contents and registration information:
 
 ```bash
 tar -tzf ../addons/gramps52/download/PDFThumbnailer.addon.tgz
+tar -xOzf ../addons/gramps52/download/PDFThumbnailer.addon.tgz \
+    PDFThumbnailer/PDFThumbnailer.gpr.py | grep -n 'version='
 ```
 
-### 5.2 Gramps 6.0 archive
+Confirm that the archive contains exactly the four files listed above, with the intended addon version and Gramps target 5.2. Development instructions, tests and other development-only files must not be included.
 
-With the Gramps 6.0 packaging branch selected, use the same procedure, replacing `gramps52` in the archive path with `gramps60`.
+### 4.3 Generating and verifying the addon listing
 
-Verify the contents:
+Remain on the `maintenance/gramps52` packaging branch:
 
 ```bash
-tar -tzf ../addons/gramps60/download/PDFThumbnailer.addon.tgz
+GRAMPSPATH=../gramps /c/msys64/mingw64/bin/python.exe \
+    make.py gramps52 listing PDFThumbnailer
+
+python -m json.tool ../addons/gramps52/listings/addons-en.json
 ```
 
-Each archive should contain the four required files.
+Check the PDF Thumbnailer entry for the correct name, identifier (`pdfthumbnailer`), addon version, Gramps target (5.2) and archive filename (`PDFThumbnailer.addon.tgz`).
 
-The `tests` directory, development instructions and other
-development-only files must not be included in the distributed
-addon archives.
+The generated listing may contain entries for other addons. Do not copy it directly into the distribution repository. The documentation URL is set in Section 7.
 
-The explicit file list used by the archive creation procedure
-ensures that only the required runtime and documentation
-files are included.
+### 4.4 Committing the packaging changes
 
-Verify the version and Gramps target in the registration file inside each archive.
+Review and stage only the PDF Thumbnailer packaging files:
 
-## 6. Generating addon listings
+```bash
+git status --short --branch
+git diff -- PDFThumbnailer/
+git add PDFThumbnailer/PDFThumbnailer.py
+git add PDFThumbnailer/PDFThumbnailer.gpr.py
+git add PDFThumbnailer/README.md
+git add PDFThumbnailer/license-gpl-2.0.txt
+git add PDFThumbnailer/MANIFEST
+git diff --cached --check
+git diff --cached --stat
+```
 
-Generate the listing for each Gramps version while its corresponding packaging branch is selected.
+Commit using a message identifying the addon version and Gramps target. Verify the result:
 
-Run the following commands from the packaging repository:
+```bash
+git status --short --branch
+git log -1 --oneline
+```
+
+Keep these commits local. Do not push them to the official Gramps addons-source repository. Leave unrelated files untouched.
+
+## 5. Building the Gramps 6.0 package
+
+Complete all steps in this section before proceeding to final packaging verification.
+
+### 5.1 Preparing the packaging files
 
 ```bash
 cd ~/GrampsAddonBuild/addons-source
-```
 
-### Gramps 5.2
-
-```bash
-git switch maintenance/gramps52
-
-GRAMPSPATH=../gramps /c/msys64/mingw64/bin/python.exe \
-    make.py gramps52 listing PDFThumbnailer
-```
-
-### Gramps 6.0
-
-```bash
 git switch maintenance/gramps60
+git status --short --branch
+```
 
+Check for unexpected changes before proceeding. Copy the master files:
+
+```bash
+cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.py PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/PDFThumbnailer.gpr.py PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/README.md PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/license-gpl-2.0.txt PDFThumbnailer/
+cp ~/Gramps-Addons-Source/PDFThumbnailer/MANIFEST PDFThumbnailer/
+```
+
+Edit the packaging copy of `PDFThumbnailer.gpr.py` to specify:
+
+```python
+gramps_target_version="6.0",
+```
+
+Do not change the master registration file. Confirm that the addon version is identical to that used for the Gramps 5.2 package.
+
+Confirm the addon version and Gramps target (6.0):
+
+```bash
+grep -n 'version=' PDFThumbnailer/PDFThumbnailer.gpr.py
+```
+
+The master `MANIFEST` is copied unchanged. It identifies the README for inclusion when using the standard Gramps build mechanism, but is not itself included in the distributed archive.
+
+### 5.2 Building and verifying the addon archive
+
+The standard Gramps `make.py build` command can increment the addon version number. Use Python's `tarfile` module instead to retain explicit control of the version number.
+
+```bash
+mkdir -p ../addons/gramps60/download
+```
+
+```bash
+python - <<'PY'
+import tarfile
+
+archive = "../addons/gramps60/download/PDFThumbnailer.addon.tgz"
+
+files = [
+    "PDFThumbnailer/PDFThumbnailer.gpr.py",
+    "PDFThumbnailer/PDFThumbnailer.py",
+    "PDFThumbnailer/license-gpl-2.0.txt",
+    "PDFThumbnailer/README.md",
+]
+
+with tarfile.open(archive, "w:gz") as tar:
+    for filename in files:
+        tar.add(filename)
+
+print("Created:", archive)
+PY
+```
+
+Verify the archive contents and registration information:
+
+```bash
+tar -tzf ../addons/gramps60/download/PDFThumbnailer.addon.tgz
+tar -xOzf ../addons/gramps60/download/PDFThumbnailer.addon.tgz \
+    PDFThumbnailer/PDFThumbnailer.gpr.py | grep -n 'version='
+```
+
+Confirm that the archive contains exactly the four files listed above, with the intended addon version and Gramps target 6.0. Development instructions, tests and other development-only files must not be included.
+
+### 5.3 Generating and verifying the addon listing
+
+Remain on the `maintenance/gramps60` packaging branch:
+
+```bash
 GRAMPSPATH=../gramps /c/msys64/mingw64/bin/python.exe \
     make.py gramps60 listing PDFThumbnailer
+
+python -m json.tool ../addons/gramps60/listings/addons-en.json
 ```
 
-The generated English listings are located at:
+Check the PDF Thumbnailer entry for the correct name, identifier (`pdfthumbnailer`), addon version, Gramps target (6.0) and archive filename (`PDFThumbnailer.addon.tgz`).
 
-- `../addons/gramps52/listings/addons-en.json`
-- `../addons/gramps60/listings/addons-en.json`
+The generated listing may contain entries for other addons. Do not copy it directly into the distribution repository. The documentation URL is set in Section 7.
 
-Check the PDF Thumbnailer entries for:
+### 5.4 Committing the packaging changes
 
-- Correct addon name and identifier.
-- Correct addon version.
-- Correct Gramps target version.
-- Correct archive filename.
+Review and stage only the PDF Thumbnailer packaging files:
 
-The unique addon identifier is `pdfthumbnailer`.
+```bash
+git status --short --branch
+git diff -- PDFThumbnailer/
+git add PDFThumbnailer/PDFThumbnailer.py
+git add PDFThumbnailer/PDFThumbnailer.gpr.py
+git add PDFThumbnailer/README.md
+git add PDFThumbnailer/license-gpl-2.0.txt
+git add PDFThumbnailer/MANIFEST
+git diff --cached --check
+git diff --cached --stat
+```
 
-The generated listings may contain entries for other addons.
-These listings must not be copied directly into the
-distribution repository.
+Commit using a message identifying the addon version and Gramps target. Verify the result:
 
-The documentation URL is set when preparing the distribution listing, as described in Section 7.
+```bash
+git status --short --branch
+git log -1 --oneline
+```
 
-Commit the packaging changes locally on each packaging branch before switching to the other branch. Do not push these commits to the official Gramps addons-source repository.
+Keep these commits local. Do not push them to the official Gramps addons-source repository. Leave unrelated files untouched.
+
+## 6. Final packaging verification
+
+Before preparing the distribution repository, verify both generated archives and listings from the packaging repository:
+
+```bash
+cd ~/GrampsAddonBuild/addons-source
+
+for target in gramps52 gramps60; do
+    echo "=== $target ==="
+    tar -tzf "../addons/$target/download/PDFThumbnailer.addon.tgz"
+    tar -xOzf "../addons/$target/download/PDFThumbnailer.addon.tgz" \
+        PDFThumbnailer/PDFThumbnailer.gpr.py | grep -n 'version='
+    python -m json.tool "../addons/$target/listings/addons-en.json"
+done
+```
+
+Confirm that both archives contain exactly the four required files, that both use the same intended addon version, and that each registration file and listing specifies the appropriate Gramps target. Confirm that the listing identifiers and archive filenames are correct and that both packaging branches have been committed locally.
+
+Proceed to Section 7 only after both packages have been verified.
 
 ## 7. Preparing the distribution repository
 
@@ -1203,6 +1285,11 @@ The following tests were completed successfully:
   and a separately installed Poppler executable on Windows.
 - Visual inspection of generated thumbnails on Windows.
 - Verification of thumbnail cache isolation.
+- Verification of archive contents, addon versions and Gramps
+  target versions for both release packages.
+- Successful Addon Manager installation and update testing
+  for both supported Gramps versions, including final clean
+  installations from the public addon project URLs.
 
 Release 0.1.1 was also reported to work successfully on
 Fedora Linux with Gramps 6.0.8.
@@ -1218,10 +1305,6 @@ testing of release 0.1.2 will be sought through user feedback.
 
 ### Outstanding items
 
-- Verify the contents and registration information of both
-  release packages.
-- Complete Addon Manager installation and update testing
-  for both supported Gramps versions.
 - Obtain native Linux and macOS testing feedback for the
   revised compatibility implementation.
 - Verify that the automated unit tests can run on macOS.
@@ -1252,13 +1335,13 @@ testing of release 0.1.2 will be sought through user feedback.
 - [ ] Review available cross-platform testing feedback.
 - [ ] Update the addon version.
 - [ ] Commit the master source and documentation.
-- [ ] Prepare the Gramps 5.2 packaging files.
+- [ ] Prepare the Gramps 5.2 packaging files (Section 4).
 - [ ] Build the Gramps 5.2 archive and generate its listing.
 - [ ] Commit the Gramps 5.2 packaging changes locally.
-- [ ] Prepare the Gramps 6.0 packaging files.
+- [ ] Prepare the Gramps 6.0 packaging files (Section 5).
 - [ ] Build the Gramps 6.0 archive and generate its listing.
 - [ ] Commit the Gramps 6.0 packaging changes locally.
-- [ ] Verify both archives and listings.
+- [ ] Verify both archives and listings (Section 6).
 - [ ] Confirm that development-only files and test scripts are excluded from both archives.
 - [ ] Confirm that any existing listing entries for other
   addons are unchanged.
