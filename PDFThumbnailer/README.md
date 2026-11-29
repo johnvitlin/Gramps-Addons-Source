@@ -114,6 +114,12 @@ the following Ghostscript executables, in order:
 - `gswin32c.exe`
 - `gs.exe`
 
+The search order gives precedence to the executable name
+rather than its location on the PATH. Consequently, a
+separately installed 64-bit Ghostscript may be selected
+in preference to a 32-bit Ghostscript bundled with Gramps.
+Both installations can be used successfully by PDF Thumbnailer.
+
 If Ghostscript is not found on the PATH, PDF Thumbnailer
 also searches the standard Ghostscript installation
 directories under:
